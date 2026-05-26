@@ -189,7 +189,7 @@ function AIRouteOptimizer({ vehicles, schedules, onClose, gpsPoints, barangayNam
 
   return (
     <div className="modal-overlay" onClick={onClose} style={{backdropFilter:'blur(8px)',background:'rgba(15,23,42,0.55)',zIndex:9999}}>
-      <div onClick={e=>e.stopPropagation()} style={{background:'#fff',borderRadius:22,width:'100%',maxWidth:840,width:'95vw',maxHeight:'92vh',display:'flex',flexDirection:'column',boxShadow:'0 24px 64px rgba(15,23,42,0.22),0 0 0 1.5px rgba(240,244,248,1)',overflow:'hidden',animation:'slideInUp 0.22s cubic-bezier(0.34,1.15,0.64,1)'}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:'#fff',borderRadius:22,width:'95vw',maxWidth:840,maxHeight:'92vh',display:'flex',flexDirection:'column',boxShadow:'0 24px 64px rgba(15,23,42,0.22),0 0 0 1.5px rgba(240,244,248,1)',overflow:'hidden',animation:'slideInUp 0.22s cubic-bezier(0.34,1.15,0.64,1)'}}>
 
         {/* Gradient Header */}
         <div style={{background:'linear-gradient(135deg,#1E3A8A,#3B82F6,#6366F1)',padding:'20px 26px 18px',flexShrink:0,position:'relative',overflow:'hidden'}}>
