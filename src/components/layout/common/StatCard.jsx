@@ -1,20 +1,10 @@
+// src/components/layout/common/StatCard.jsx
 import React from 'react';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 
 /**
- * StatCard Component — Enhanced
- * Modern statistics card with icon, badge, and optional trend
- *
- * @param {string}          title      - Card title
- * @param {string|number}   value      - Main statistic value
- * @param {React.Component} icon       - Lucide icon component
- * @param {string}          iconBg     - Icon background class (e.g., 'icon-bg-primary')
- * @param {string}          badge      - Badge text
- * @param {string}          badgeColor - Badge color class
- * @param {number}          trend      - Numeric trend (+5, -3, 0). Shows arrow + value.
- * @param {string}          trendLabel - Label after trend (e.g., "vs last month")
- * @param {string}          subtitle   - Small sub-text below value
- * @param {function}        onClick    - Optional click handler
+ * StatCard — unified stat display
+ * Uses DesignSystem.css classes only
  */
 const StatCard = ({
   title,
@@ -28,16 +18,16 @@ const StatCard = ({
   subtitle,
   onClick,
 }) => {
-  const hasTrend = trend !== undefined && trend !== null;
+  const hasTrend  = trend !== undefined && trend !== null;
   const trendUp   = hasTrend && trend > 0;
   const trendDown = hasTrend && trend < 0;
   const trendFlat = hasTrend && trend === 0;
 
-  const trendStyle = trendUp
-    ? { color: '#059669', background: '#ECFDF5', borderColor: '#A7F3D0' }
+  const trendClass = trendUp
+    ? 'badge-success'
     : trendDown
-    ? { color: '#DC2626', background: '#FEF2F2', borderColor: '#FECACA' }
-    : { color: '#64748B', background: '#F1F5F9', borderColor: '#E2E8F0' };
+    ? 'badge-danger'
+    : 'badge-neutral';
 
   return (
     <div
@@ -53,23 +43,14 @@ const StatCard = ({
           <p className="stat-card-label">{title}</p>
           <h3 className="stat-card-value">{value ?? '—'}</h3>
 
-          {/* Trend indicator */}
           {hasTrend && (
-            <div style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '3px 9px',
-              borderRadius: 100,
-              fontSize: 12,
-              fontWeight: 700,
-              border: '1.5px solid',
-              marginBottom: badge ? 8 : 0,
-              ...trendStyle,
-            }}>
-              {trendUp   && <TrendingUp  size={12} strokeWidth={2.5} />}
-              {trendDown && <TrendingDown size={12} strokeWidth={2.5} />}
-              {trendFlat && <Minus        size={12} strokeWidth={2.5} />}
+            <div
+              className={`badge ${trendClass}`}
+              style={{ marginTop: 8, display: 'inline-flex' }}
+            >
+              {trendUp   && <TrendingUp  size={11} strokeWidth={2.5} />}
+              {trendDown && <TrendingDown size={11} strokeWidth={2.5} />}
+              {trendFlat && <Minus        size={11} strokeWidth={2.5} />}
               <span>
                 {trendUp ? '+' : ''}{trend}%
                 {trendLabel && (
@@ -81,20 +62,18 @@ const StatCard = ({
             </div>
           )}
 
-          {/* Legacy badge */}
           {badge && !hasTrend && (
-            <div className={`stat-card-badge ${badgeColor}`}>
-              <span>{badge}</span>
+            <div className={`badge ${badgeColor}`} style={{ marginTop: 8, display: 'inline-flex' }}>
+              {badge}
             </div>
           )}
 
-          {/* Sub-label */}
           {subtitle && (
             <p style={{
               fontSize: 12,
-              color: '#94A3B8',
+              color: 'var(--text-muted)',
               fontWeight: 500,
-              marginTop: 4,
+              marginTop: 5,
               lineHeight: 1.4,
             }}>
               {subtitle}

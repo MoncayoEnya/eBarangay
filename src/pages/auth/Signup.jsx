@@ -16,11 +16,12 @@ import bgImage from '../../assets/images/barangay_bg.jpg';
 
 
 const ROLES = [
-  { value: 'staff',         label: 'Staff / Secretary'  },
+  { value: 'chairman',      label: 'Administrator (Chairman)' },
+  { value: 'secretary',     label: 'Secretary'                },
   { value: 'treasurer',     label: 'Treasurer'          },
   { value: 'kagawad',       label: 'Kagawad'            },
   { value: 'health_worker', label: 'Health Worker'      },
-  { value: 'admin',         label: 'Administrator'      },
+  { value: 'staff',         label: 'Staff'                    },
 ];
 
 const getStrength = (pw) => {

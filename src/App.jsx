@@ -36,6 +36,9 @@ import Settings from './pages/Settings';
 // Test Page
 import TestFirebase from './pages/TestFirebase';
 
+// Public Resident Portal
+import GrievancePortal from './pages/GrievancePortal';
+
 // Layout Component
 import Layout from './components/layout/Layout';
 
@@ -54,6 +57,7 @@ function App() {
           <Route path="/login"         element={<Login />} />
           <Route path="/signup"        element={<Signup />} />
           <Route path="/test-firebase" element={<TestFirebase />} />
+          <Route path="/grievance"     element={<GrievancePortal />} />
 
           {/* Protected Routes */}
           <Route path="/dashboard"     element={<Protected><Dashboard /></Protected>} />

@@ -1,25 +1,34 @@
-import React from "react";
+// src/components/layout/common/Badge.jsx
+import React from 'react';
 
-function Badge({ children, color = "blue", size = "md" }) {
-  const colorClasses = {
-    blue: "bg-blue-100 text-blue-700",
-    green: "bg-green-100 text-green-700",
-    red: "bg-red-100 text-red-700",
-    orange: "bg-orange-100 text-orange-700",
-    purple: "bg-purple-100 text-purple-700",
-    gray: "bg-gray-100 text-gray-700",
-  };
+/**
+ * Badge — status / label pill
+ * Maps semantic color names to DesignSystem.css badge classes
+ */
+function Badge({ children, color = 'primary', size = 'md' }) {
+  const colorClass = {
+    blue:    'badge-primary',
+    primary: 'badge-primary',
+    green:   'badge-success',
+    success: 'badge-success',
+    red:     'badge-danger',
+    danger:  'badge-danger',
+    orange:  'badge-warning',
+    warning: 'badge-warning',
+    purple:  'badge-info',
+    info:    'badge-info',
+    gray:    'badge-neutral',
+    neutral: 'badge-neutral',
+  }[color] || 'badge-neutral';
 
-  const sizeClasses = {
-    sm: "text-xs px-2 py-0.5",
-    md: "text-xs px-3 py-1",
-    lg: "text-sm px-4 py-1.5",
-  };
+  const sizeStyle = {
+    sm: { fontSize: 10.5, padding: '2px 8px' },
+    md: { fontSize: 11.5, padding: '3px 10px' },
+    lg: { fontSize: 12.5, padding: '4px 13px' },
+  }[size] || {};
 
   return (
-    <span
-      className={`inline-flex items-center font-semibold rounded-full ${colorClasses[color]} ${sizeClasses[size]}`}
-    >
+    <span className={`badge ${colorClass}`} style={sizeStyle}>
       {children}
     </span>
   );

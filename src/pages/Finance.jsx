@@ -1,6 +1,7 @@
 // src/pages/Finance.jsx
 import React, { useState, useEffect, useCallback } from 'react';
 import StatCard from '../components/layout/common/StatCard';
+import PageTabs from '../components/layout/common/PageTabs';
 import { useFinance } from '../hooks/useFinance';
 import {
   DollarSign, Receipt, Wallet, Hourglass, Plus, Download,
@@ -269,12 +270,19 @@ export default function Finance() {
       </div>
 
       {/* Tabs */}
-      <div className="filters-section mb-0">
-        <div className="filter-buttons-group">
-          {[['transactions','Transactions'],['budget','Budget'],['payroll','Payroll'],['receipts','Receipts'],['reports','Reports']].map(([id, label]) => (
-            <button key={id} className={`filter-btn ${activeTab === id ? 'active' : ''}`} onClick={() => setActiveTab(id)}>{label}</button>
-          ))}
-        </div>
+      <div style={{ marginBottom: 20 }}>
+        <PageTabs
+          tabs={[
+            { id: 'transactions', label: 'Transactions' },
+            { id: 'budget',       label: 'Budget' },
+            { id: 'payroll',      label: 'Payroll' },
+            { id: 'receipts',     label: 'Receipts' },
+            { id: 'reports',      label: 'Reports' },
+            { id: 'reconcile',    label: 'Bank Reconciliation' },
+          ]}
+          active={activeTab}
+          onChange={setActiveTab}
+        />
       </div>
 
       {error && <div className="alert alert-error mb-4 mt-4">{error}</div>}
@@ -797,6 +805,158 @@ export default function Finance() {
       </Modal>
 
       {/* Generate Payroll Modal */}
+
+      {/* ══════════════════════════════════════════════
+          TAB: BANK RECONCILIATION
+      ══════════════════════════════════════════════ */}
+      {activeTab === 'reconcile' && (() => {
+        const period     = reconcileMonth;
+        const [yr, mo]   = period.split('-').map(Number);
+        const periodTxns = transactions.filter(t => {
+          const d = t.date ? new Date(t.date) : null;
+          return d && d.getFullYear() === yr && (d.getMonth()+1) === mo;
+        });
+        const totalRevenue = periodTxns.filter(t=>t.type==='income').reduce((s,t)=>s+Math.abs(Number(t.amount)||0),0);
+        const totalExpense = periodTxns.filter(t=>t.type==='expense'||t.type==='payroll').reduce((s,t)=>s+Math.abs(Number(t.amount)||0),0);
+        const systemBalance = totalRevenue - totalExpense;
+        const bankBal    = parseFloat(bankBalance) || 0;
+        const difference = bankBal - systemBalance;
+        const isReconciled = Math.abs(difference) < 1;
+
+        return (
+          <div className="mt-4" style={{ display:'flex', flexDirection:'column', gap:16 }}>
+
+            {/* Period selector */}
+            <div className="card">
+              <div className="card-header"><h3 className="table-title">Bank Reconciliation</h3></div>
+              <div className="card-body">
+                <p style={{ fontSize:13, color:'var(--color-text-secondary)', marginBottom:16 }}>
+                  Compare your system records against your actual bank statement to identify discrepancies.
+                </p>
+                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:14, alignItems:'end' }}>
+                  <div className="form-group" style={{ margin:0 }}>
+                    <label className="form-label">Reconciliation Period</label>
+                    <input type="month" className="form-input" value={reconcileMonth} onChange={e=>{ setReconcileMonth(e.target.value); setReconSaved(false); }} />
+                  </div>
+                  <div className="form-group" style={{ margin:0 }}>
+                    <label className="form-label">Bank Statement Balance (₱)</label>
+                    <input type="number" className="form-input" value={bankBalance} onChange={e=>{ setBankBalance(e.target.value); setReconSaved(false); }} placeholder="Enter ending balance from bank" />
+                  </div>
+                  <button className="btn btn-primary btn-md" onClick={()=>setReconSaved(true)} style={{ marginBottom:1 }}>
+                    Run Reconciliation
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {reconSaved && (<>
+
+              {/* Status banner */}
+              <div style={{ background: isReconciled ? '#dcfce7' : '#fee2e2', border:`1.5px solid ${isReconciled?'#86efac':'#fca5a5'}`, borderRadius:12, padding:'16px 20px', display:'flex', alignItems:'center', gap:14 }}>
+                <div style={{ width:44, height:44, borderRadius:'50%', background: isReconciled?'#16a34a':'#dc2626', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                  {isReconciled
+                    ? <CheckCircle size={22} color="#fff"/>
+                    : <AlertTriangle size={22} color="#fff"/>
+                  }
+                </div>
+                <div>
+                  <p style={{ margin:0, fontWeight:700, fontSize:14, color: isReconciled?'#166534':'#991b1b' }}>
+                    {isReconciled ? '✓ Accounts are Reconciled' : '⚠ Discrepancy Detected'}
+                  </p>
+                  <p style={{ margin:0, fontSize:13, color: isReconciled?'#15803d':'#b91c1c' }}>
+                    {isReconciled
+                      ? 'Your system records match the bank statement for this period.'
+                      : `Difference of ₱${Math.abs(difference).toLocaleString('en-PH',{minimumFractionDigits:2})} — review the transactions below.`
+                    }
+                  </p>
+                </div>
+              </div>
+
+              {/* Summary grid */}
+              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(180px,1fr))', gap:12 }}>
+                {[
+                  { label:'System Revenue',  value:'₱'+totalRevenue.toLocaleString('en-PH',{minimumFractionDigits:2}),  color:'#059669', bg:'#dcfce7' },
+                  { label:'System Expenses', value:'₱'+totalExpense.toLocaleString('en-PH',{minimumFractionDigits:2}),  color:'#dc2626', bg:'#fee2e2' },
+                  { label:'System Balance',  value:'₱'+systemBalance.toLocaleString('en-PH',{minimumFractionDigits:2}), color:'#2563eb', bg:'#eff6ff' },
+                  { label:'Bank Balance',    value:'₱'+bankBal.toLocaleString('en-PH',{minimumFractionDigits:2}),       color:'#7c3aed', bg:'#f5f3ff' },
+                  { label:'Difference',      value:(difference>=0?'+':'')+'₱'+Math.abs(difference).toLocaleString('en-PH',{minimumFractionDigits:2}), color: isReconciled?'#059669':'#dc2626', bg: isReconciled?'#dcfce7':'#fee2e2' },
+                  { label:'Transactions',    value: periodTxns.length + ' items',                                        color:'#64748b', bg:'#f8fafc' },
+                ].map(s=>(
+                  <div key={s.label} style={{ background:s.bg, borderRadius:10, padding:'12px 14px' }}>
+                    <p style={{ margin:0, fontSize:10, color:s.color, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.05em' }}>{s.label}</p>
+                    <p style={{ margin:'4px 0 0', fontSize:16, fontWeight:700, color:s.color }}>{s.value}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Transactions for period */}
+              <div className="card">
+                <div className="card-header">
+                  <h3 className="table-title">Transactions for {new Date(yr, mo-1).toLocaleString('en-PH',{month:'long',year:'numeric'})} ({periodTxns.length})</h3>
+                </div>
+                {periodTxns.length === 0 ? (
+                  <div className="empty-state"><FileText className="empty-state-icon"/><h3 className="empty-state-title">No transactions this period</h3></div>
+                ) : (
+                  <div className="table-container">
+                    <table className="data-table">
+                      <thead>
+                        <tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th style={{textAlign:'right'}}>Amount</th><th>Reference</th></tr>
+                      </thead>
+                      <tbody>
+                        {periodTxns.map(t=>(
+                          <tr key={t.id}>
+                            <td style={{fontSize:13}}>{t.date ? new Date(t.date).toLocaleDateString('en-PH',{month:'short',day:'numeric'}) : '—'}</td>
+                            <td style={{fontSize:13,fontWeight:500}}>{t.description||'—'}</td>
+                            <td><span className="badge badge-gray" style={{fontSize:11}}>{t.category||'—'}</span></td>
+                            <td>
+                              <span style={{fontSize:12,padding:'2px 9px',borderRadius:20,fontWeight:600,
+                                background: t.type==='income'?'#dcfce7':'#fee2e2',
+                                color: t.type==='income'?'#166534':'#991b1b'}}>
+                                {t.type==='income'?'Revenue':'Expense'}
+                              </span>
+                            </td>
+                            <td style={{textAlign:'right',fontWeight:700,
+                              color: t.type==='income'?'#059669':'#dc2626',fontSize:13}}>
+                              {t.type==='income'?'+':'-'}₱{Math.abs(Number(t.amount)||0).toLocaleString('en-PH',{minimumFractionDigits:2})}
+                            </td>
+                            <td style={{fontSize:12,color:'#94a3b8'}}>{t.reference||'—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr style={{background:'var(--color-background-secondary)'}}>
+                          <td colSpan={4} style={{fontWeight:700,fontSize:13,padding:'10px 12px'}}>Period Net Balance</td>
+                          <td style={{textAlign:'right',fontWeight:800,fontSize:14,color:systemBalance>=0?'#059669':'#dc2626',padding:'10px 12px'}}>
+                            {systemBalance>=0?'+':''}₱{systemBalance.toLocaleString('en-PH',{minimumFractionDigits:2})}
+                          </td>
+                          <td></td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Notes field */}
+              <div className="card">
+                <div className="card-header"><h3 className="table-title">Reconciliation Notes</h3></div>
+                <div className="card-body">
+                  <textarea className="form-input" rows={3} value={bankStatement} onChange={e=>setBankStatement(e.target.value)}
+                    placeholder="Add notes about discrepancies, outstanding checks, deposits in transit, bank charges, or other adjustments..."
+                    style={{ resize:'vertical', width:'100%' }} />
+                  <div style={{ marginTop:12, display:'flex', gap:10, justifyContent:'flex-end' }}>
+                    <button className="btn btn-secondary btn-md" onClick={()=>{ const txt=`BANK RECONCILIATION — ${new Date(yr,mo-1).toLocaleString('en-PH',{month:'long',year:'numeric'})}\n\nSystem Balance: ₱${systemBalance.toLocaleString()}\nBank Balance:   ₱${bankBal.toLocaleString()}\nDifference:     ₱${difference.toLocaleString()}\nStatus:         ${isReconciled?'RECONCILED':'DISCREPANCY DETECTED'}\n\nNotes:\n${bankStatement||'(none)'}`;const b=new Blob([txt],{type:'text/plain'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=`Reconciliation_${period}.txt`;a.click();URL.revokeObjectURL(u);}}>
+                      <Download size={15}/> Export Report
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+            </>)}
+          </div>
+        );
+      })()}
+
       <Modal open={showPayrollModal} onClose={() => setShowPayrollModal(false)} maxWidth={460}>
         <ModalHeader gradient="linear-gradient(135deg,#5B21B6,#8B5CF6)" icon={FileText} title="Generate Payroll" subtitle={`${employees.filter(e => e.status === 'Active').length} active employees will be included`} onClose={() => setShowPayrollModal(false)} />
         <ModalBody>

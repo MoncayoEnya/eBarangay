@@ -161,11 +161,19 @@ const VULN_COL = 'drrm_vulnerable';
 export const createVulnerable = async (data, userId) => {
   try {
     const ref = await addDoc(collection(db, VULN_COL), {
-      name:     data.name,
-      purok:    data.purok     || '',
-      category: data.category  || '',
-      contact:  data.contact   || '',
-      notes:    data.notes     || '',
+      name:               data.name              || '',
+      purok:              data.purok             || '',
+      category:           data.category          || '',
+      contact:            data.contact           || '',
+      notes:              data.notes             || '',
+      // structured medical / needs fields
+      mobilityAid:        data.mobilityAid       || '',
+      medicalEquipment:   data.medicalEquipment  || '',
+      medications:        data.medications       || '',
+      attendingPhysician: data.attendingPhysician|| '',
+      riskLevel:          data.riskLevel         || 'Medium',
+      // resident linkage (optional)
+      residentId:         data.residentId        || '',
       systemInfo: { createdAt: serverTimestamp(), createdBy: userId },
     });
     return { success: true, id: ref.id };
@@ -176,6 +184,29 @@ export const getAllVulnerable = async () => {
   try {
     const snap = await getDocs(query(collection(db, VULN_COL), orderBy('systemInfo.createdAt', 'desc')));
     return { success: true, data: snap.docs.map(d => ({ id: d.id, ...d.data() })) };
+  } catch (e) { return { success: false, error: e.message }; }
+};
+
+export const updateVulnerable = async (id, data, userId) => {
+  try {
+    await updateDoc(doc(db, VULN_COL, id), {
+      name:              data.name              || '',
+      purok:             data.purok             || '',
+      category:          data.category          || '',
+      contact:           data.contact           || '',
+      notes:             data.notes             || '',
+      // structured medical / needs fields
+      mobilityAid:       data.mobilityAid       || '',
+      medicalEquipment:  data.medicalEquipment  || '',
+      medications:       data.medications       || '',
+      attendingPhysician:data.attendingPhysician|| '',
+      riskLevel:         data.riskLevel         || 'Medium',
+      // resident linkage (optional)
+      residentId:        data.residentId        || '',
+      'systemInfo.updatedAt': serverTimestamp(),
+      'systemInfo.updatedBy': userId || '',
+    });
+    return { success: true };
   } catch (e) { return { success: false, error: e.message }; }
 };
 
@@ -224,8 +255,12 @@ export const createTask = async (data, userId) => {
     const ref = await addDoc(collection(db, TASKS_COL), {
       title:      data.title      || '',
       assignedTo: data.assignedTo || '',
-      priority:   data.priority   || 'Medium',
+      role:       data.role       || '',
+      purok:      data.purok      || '',
+      priority:   data.priority   || 'High',
       status:     data.status     || 'Pending',
+      category:   data.category   || 'General',
+      deadline:   data.deadline   || '',
       notes:      data.notes      || '',
       systemInfo: { createdAt: serverTimestamp(), createdBy: userId },
     });
@@ -243,6 +278,25 @@ export const getAllTasks = async () => {
 export const updateTaskStatus = async (id, status) => {
   try {
     await updateDoc(doc(db, TASKS_COL, id), { status, 'systemInfo.updatedAt': serverTimestamp() });
+    return { success: true };
+  } catch (e) { return { success: false, error: e.message }; }
+};
+
+export const updateTask = async (id, data, userId) => {
+  try {
+    await updateDoc(doc(db, TASKS_COL, id), {
+      title:      data.title      || '',
+      assignedTo: data.assignedTo || '',
+      role:       data.role       || '',
+      purok:      data.purok      || '',
+      priority:   data.priority   || 'High',
+      status:     data.status     || 'Pending',
+      category:   data.category   || 'General',
+      deadline:   data.deadline   || '',
+      notes:      data.notes      || '',
+      'systemInfo.updatedAt': serverTimestamp(),
+      'systemInfo.updatedBy': userId || null,
+    });
     return { success: true };
   } catch (e) { return { success: false, error: e.message }; }
 };
@@ -284,8 +338,8 @@ export const getDrrmStats = async () => {
 export default {
   createAlert, getAllAlerts, updateAlert, resolveAlert, deleteAlert,
   createCenter, getAllCenters, updateCenter, updateCenterOccupancy, deleteCenter,
-  createVulnerable, getAllVulnerable, deleteVulnerable,
+  createVulnerable, getAllVulnerable, updateVulnerable, deleteVulnerable,
   createDamageReport, getAllDamageReports, deleteDamageReport,
-  createTask, getAllTasks, updateTaskStatus, deleteTask,
+  createTask, getAllTasks, updateTaskStatus, updateTask, deleteTask,
   getDrrmStats,
 };

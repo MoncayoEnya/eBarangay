@@ -1,24 +1,27 @@
 // src/pages/Announcements.jsx
 import React, { useState, useEffect } from 'react';
 import StatCard from '../components/layout/common/StatCard';
+import SearchBar from '../components/layout/common/SearchBar';
+import PageTabs from '../components/layout/common/PageTabs';
 import { useAnnouncements } from '../hooks/useAnnouncements';
 import {
   Megaphone, AlertCircle, CheckCircle, Eye, List,
   Plus, Edit, Trash2, User, Clock, Search, Bell,
   TrendingUp, X, Save, MessageSquare, Send, ThumbsUp,
-  Loader, ChevronDown, ChevronUp
+  Loader, ChevronDown, ChevronUp, Calendar, Timer,
+  Archive, PhoneCall, Reply,
 } from 'lucide-react';
 import { db } from '../services/firebase';
 import {
   collection, addDoc, getDocs, updateDoc, doc,
   serverTimestamp, query, orderBy
 } from 'firebase/firestore';
-import { sendSMS } from '../services/smsService';
+import { sendSMS, sendFeedbackReplySMS } from '../services/smsService';
 import { useBarangayConfig } from '../hooks/useBarangayConfig';
 
 const TYPES   = ['GENERAL', 'IMPORTANT', 'URGENT', 'INFO'];
 const TARGET_GROUPS = [
-  'All Residents',
+  'All Residents' /* default */,
   'Senior Citizens',
   'PWDs (Persons with Disability)',
   '4Ps Beneficiaries',
@@ -29,7 +32,7 @@ const TARGET_GROUPS = [
   'Voters',
   'Youth / Students',
 ];
-const emptyForm = { title: '', description: '', type: 'GENERAL', author: '', targetGroup: 'All Residents' };
+const emptyForm = { title: '', description: '', type: 'GENERAL', author: '', targetGroup: 'All Residents', scheduledAt: '', expiresAt: '' };
 
 const Announcements = () => {
   const { announcements, loading, error, stats, loadAnnouncements, create, update, remove, loadStats } = useAnnouncements();
@@ -38,12 +41,25 @@ const Announcements = () => {
   const [smsSending, setSmsSending]       = useState(false);
   const [activeSection, setActiveSection] = useState('announcements');
   const [activeFilter, setActiveFilter]   = useState('all');
-  const [searchQuery, setSearchQuery]     = useState('');
+  const [searchQuery, setSearchQuery]     = useState('')
   const [showModal, setShowModal]         = useState(false);
   const [editingItem, setEditingItem]     = useState(null);
   const [form, setForm]                   = useState(emptyForm);
   const [saving, setSaving]               = useState(false);
   const [formError, setFormError]         = useState('');
+
+  // SMS blast state
+  const [showSmsModal, setShowSmsModal]   = useState(false);
+  const [smsTarget, setSmsTarget]         = useState(null);
+  const [smsBlasting, setSmsBlasting]     = useState(false);
+  const [smsResult, setSmsResult]         = useState(null);
+
+  // Feedback reply state
+  const [replyTarget, setReplyTarget]     = useState(null);
+  const [replyForm, setReplyForm]         = useState({ contact: '', message: '' });
+  const [replySending, setReplySending]   = useState(false);
+  const [replyError, setReplyError]       = useState('');
+  const [replySuccess, setReplySuccess]   = useState(false);
 
   // Feedback state
   const [feedbacks, setFeedbacks]         = useState([]);
@@ -116,7 +132,7 @@ const Announcements = () => {
 
   const openCreate = () => { setForm(emptyForm); setEditingItem(null); setFormError(''); setShowModal(true); };
   const openEdit   = (item) => {
-    setForm({ title: item.title, description: item.description, type: item.type, author: item.author || '', targetGroup: item.targetGroup || 'All Residents' });
+    setForm({ title: item.title, description: item.description, type: item.type, author: item.author || '', targetGroup: item.targetGroup || 'All Residents', scheduledAt: item.scheduledAt || '', expiresAt: item.expiresAt || '' });
     setEditingItem(item); setFormError(''); setShowModal(true);
   };
   const closeModal = () => { setShowModal(false); setEditingItem(null); setForm(emptyForm); };
@@ -124,7 +140,14 @@ const Announcements = () => {
   const handleSave = async () => {
     if (!form.title.trim() || !form.description.trim()) { setFormError('Title and description are required.'); return; }
     setSaving(true);
-    const payload = { ...form, typeClass: form.type.toLowerCase() };
+    const payload = {
+      ...form,
+      typeClass:   form.type.toLowerCase(),
+      scheduledAt: form.scheduledAt || null,
+      expiresAt:   form.expiresAt   || null,
+      // If scheduledAt is in the future, mark as not yet published
+      published: form.scheduledAt && new Date(form.scheduledAt) > new Date() ? false : true,
+    };
     const result = editingItem ? await update(editingItem.id, payload) : await create(payload);
     setSaving(false);
     if (result.success) {
@@ -136,10 +159,10 @@ const Announcements = () => {
         try {
           const snap = await getDocs(query(collection(db, 'residents'), orderBy('systemInfo.createdAt', 'desc')));
           const allResidents = snap.docs.map(d => d.data());
-          const targetGroup  = form.targetGroup || 'All Residents';
+          const targetGroup  = form.targetGroup || 'All Residents' /* default */;
 
           // Filter by purok if a specific group is selected
-          const filtered = targetGroup === 'All Residents'
+          const filtered = targetGroup === 'All Residents' /* default */
             ? allResidents
             : allResidents.filter(r => {
                 const rPurok = (r.address?.purok || r.purok || '').toLowerCase();
@@ -163,6 +186,71 @@ const Announcements = () => {
     if (!window.confirm(`Delete "${item.title}"?`)) return;
     await remove(item.id); loadStats();
   };
+
+  // ── Manual SMS blast for any announcement type ──
+  const openSmsBlast = (item) => { setSmsTarget(item); setSmsResult(null); setShowSmsModal(true); };
+
+  const handleSmsBlast = async () => {
+    if (!smsTarget) return;
+    setSmsBlasting(true);
+    setSmsResult(null);
+    try {
+      const snap = await getDocs(query(collection(db, 'residents'), orderBy('systemInfo.createdAt', 'desc')));
+      const allResidents  = snap.docs.map(d => d.data());
+      const targetGroup   = smsTarget.targetGroup || 'All Residents';
+      const filtered      = targetGroup === 'All Residents'
+        ? allResidents
+        : allResidents.filter(r => (r.address?.purok || r.purok || '').toLowerCase() === targetGroup.toLowerCase());
+      const numbers = [...new Set(
+        filtered.map(r => r.contactNumber || r.emergencyContact?.number).filter(n => n && /^(09|\+639)\d{9}$/.test(String(n).replace(/\s|-/g, '')))
+      )];
+      if (numbers.length === 0) { setSmsResult({ success: false, error: 'No valid phone numbers found for this target group.' }); setSmsBlasting(false); return; }
+      const result = await sendSMS(numbers, `[${smsTarget.type} - ${targetGroup}] ${smsTarget.title}: ${smsTarget.description.slice(0, 120)}`);
+      setSmsResult({ ...result, total: numbers.length });
+    } catch (e) { setSmsResult({ success: false, error: e.message }); }
+    setSmsBlasting(false);
+  };
+
+  // ── Feedback reply via SMS ──
+  const openReply = (fb) => { setReplyTarget(fb); setReplyForm({ contact: '', message: '' }); setReplyError(''); setReplySuccess(false); };
+  const closeReply = () => { setReplyTarget(null); setReplyError(''); setReplySuccess(false); };
+
+  const handleSendReply = async () => {
+    if (!replyForm.contact.trim()) { setReplyError('Phone number is required.'); return; }
+    if (!replyForm.message.trim()) { setReplyError('Reply message is required.'); return; }
+    setReplySending(true); setReplyError('');
+    const result = await sendFeedbackReplySMS(replyForm.contact, replyForm.message);
+    setReplySending(false);
+    if (result.success || result.skipped) {
+      setReplySuccess(true);
+      await markFeedbackRead(replyTarget.id);
+      setTimeout(() => closeReply(), 2000);
+    } else { setReplyError(result.error || 'Failed to send SMS.'); }
+  };
+
+  // ── Scheduled announcements check — runs on mount ──
+  useEffect(() => {
+    const checkScheduled = async () => {
+      const now = new Date();
+      const snap = await getDocs(query(collection(db, 'announcements')));
+      snap.docs.forEach(async (d) => {
+        const data = d.data();
+        // Publish scheduled
+        if (data.scheduledAt && !data.published) {
+          const sched = new Date(data.scheduledAt);
+          if (sched <= now) await updateDoc(doc(db, 'announcements', d.id), { published: true });
+        }
+        // Archive expired
+        if (data.expiresAt && data.status !== 'archived') {
+          const exp = new Date(data.expiresAt);
+          if (exp <= now) await updateDoc(doc(db, 'announcements', d.id), { status: 'archived' });
+        }
+      });
+    };
+    checkScheduled();
+    const interval = setInterval(checkScheduled, 5 * 60 * 1000); // check every 5 min
+    return () => clearInterval(interval);
+  }, []);
 
   const filterButtons = [
     { id: 'all',       label: 'All',       icon: List        },
@@ -200,25 +288,15 @@ const Announcements = () => {
       </div>
 
       {/* Section toggle */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 20, background: '#f1f5f9', borderRadius: 12, padding: 4, width: 'fit-content' }}>
-        {[
-          { id: 'announcements', label: 'Announcements', icon: Megaphone     },
-          { id: 'feedback',      label: `Feedback${newFbCount > 0 ? ` (${newFbCount})` : ''}`, icon: MessageSquare },
-        ].map(s => {
-          const Icon = s.icon;
-          return (
-            <button key={s.id} onClick={() => setActiveSection(s.id)}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 7, padding: '8px 16px',
-                borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 500,
-                background: activeSection === s.id ? '#fff' : 'transparent',
-                color: activeSection === s.id ? '#0f172a' : '#64748b',
-                boxShadow: activeSection === s.id ? '0 1px 4px rgba(0,0,0,.08)' : 'none',
-              }}>
-              <Icon size={15} />{s.label}
-            </button>
-          );
-        })}
+      <div style={{ marginBottom: 20 }}>
+        <PageTabs
+          tabs={[
+            { id: 'announcements', label: 'Announcements', icon: Megaphone    },
+            { id: 'feedback',      label: 'Feedback',      icon: MessageSquare, badge: newFbCount > 0 ? newFbCount : undefined },
+          ]}
+          active={activeSection}
+          onChange={setActiveSection}
+        />
       </div>
 
       {/* ANNOUNCEMENTS SECTION */}
@@ -237,11 +315,13 @@ const Announcements = () => {
               })}
             </div>
             <div className="action-buttons-group">
-              <div style={{ position: 'relative', minWidth: 250 }}>
-                <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-                <input type="text" placeholder="Search announcements..." value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)} className="form-input" style={{ paddingLeft: 38 }} />
-              </div>
+              <SearchBar
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                onClear={() => setSearchQuery('')}
+                placeholder="Search announcements…"
+                style={{ minWidth: 250 }}
+              />
             </div>
           </div>
 
@@ -270,9 +350,12 @@ const Announcements = () => {
                           <span className="list-card-meta-item"><User size={13} />{a.author || 'Admin'}</span>
                           <span className="list-card-meta-item"><Eye size={13} />{a.views || 0} views</span>
                           {a.targetGroup && <span className="list-card-meta-item">→ {a.targetGroup}</span>}
+                          {a.scheduledAt && !a.published && <span style={{ fontSize: 11, padding: '1px 8px', borderRadius: 999, background: '#fef3c7', color: '#92400e', display: 'flex', alignItems: 'center', gap: 3 }}><Timer size={10} /> Scheduled {new Date(a.scheduledAt).toLocaleDateString('en-PH')}</span>}
+                          {a.expiresAt && <span style={{ fontSize: 11, padding: '1px 8px', borderRadius: 999, background: '#f1f5f9', color: '#64748b', display: 'flex', alignItems: 'center', gap: 3 }}><Archive size={10} /> Expires {new Date(a.expiresAt).toLocaleDateString('en-PH')}</span>}
                         </div>
                       </div>
                       <div className="list-card-actions">
+                        <button className="btn-icon" onClick={() => openSmsBlast(a)} title="Send SMS Blast" style={{ color: '#7c3aed' }}><PhoneCall size={17} /></button>
                         <button className="btn-icon" onClick={() => openEdit(a)} title="Edit"><Edit size={17} /></button>
                         <button className="btn-icon" onClick={() => handleDelete(a)} title="Delete" style={{ color: 'var(--color-error)' }}><Trash2 size={17} /></button>
                       </div>
@@ -382,6 +465,9 @@ const Announcements = () => {
                           </p>
                         </div>
                         <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                          <button className="btn-icon btn-icon-sm" onClick={() => openReply(fb)} title="Reply via SMS" style={{ color: '#7c3aed' }}>
+                            <Reply size={14} />
+                          </button>
                           <button className="btn-icon btn-icon-sm" onClick={() => setExpandedFb(isExpanded ? null : fb.id)} title="Expand">
                             {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                           </button>
@@ -523,7 +609,27 @@ const Announcements = () => {
                 </div>
               </div>
 
-              {/* URGENT SMS notice */}
+              {/* Schedule + Expiry — 2 col */}
+              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:14 }}>
+                <div className="form-group">
+                  <label className="form-label" style={{ display:'flex', alignItems:'center', gap:5 }}><Calendar size={13} /> Publish Date <span style={{ fontWeight:400, color:'#94a3b8', fontSize:11 }}>(leave blank = now)</span></label>
+                  <input type="datetime-local" className="form-input" value={form.scheduledAt}
+                    onChange={e => setForm(p => ({ ...p, scheduledAt: e.target.value }))} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" style={{ display:'flex', alignItems:'center', gap:5 }}><Archive size={13} /> Expiry Date <span style={{ fontWeight:400, color:'#94a3b8', fontSize:11 }}>(leave blank = no expiry)</span></label>
+                  <input type="datetime-local" className="form-input" value={form.expiresAt}
+                    onChange={e => setForm(p => ({ ...p, expiresAt: e.target.value }))} />
+                </div>
+              </div>
+
+              {/* Scheduling notice */}
+              {form.scheduledAt && new Date(form.scheduledAt) > new Date() && (
+                <div style={{ display:'flex', alignItems:'center', gap:10, padding:'11px 15px', background:'#fffbeb', border:'1.5px solid #fde68a', borderRadius:11, fontSize:13, color:'#92400e' }}>
+                  <Timer size={15} />
+                  This announcement will be published automatically on <strong>{new Date(form.scheduledAt).toLocaleString('en-PH')}</strong>.
+                </div>
+              )}
               {form.type === 'URGENT' && (
                 <div style={{ display:'flex', alignItems:'flex-start', gap:11, padding:'12px 15px', background:'#FEF2F2', border:'1.5px solid #FECACA', borderRadius:12 }}>
                   <Bell size={15} color="#DC2626" style={{ flexShrink:0, marginTop:1 }} />
@@ -597,6 +703,77 @@ const Announcements = () => {
           </div>
         </div>
       )}
+
+      {/* ═══ SMS BLAST MODAL ═══ */}
+      {showSmsModal && smsTarget && (
+        <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.45)', zIndex:9000, display:'flex', alignItems:'center', justifyContent:'center', padding:16 }}>
+          <div style={{ background:'#fff', borderRadius:16, width:'100%', maxWidth:460, boxShadow:'0 20px 60px rgba(0,0,0,0.2)' }}>
+            <div style={{ background:'linear-gradient(135deg,#5b21b6,#7c3aed)', borderRadius:'16px 16px 0 0', padding:'18px 22px', display:'flex', alignItems:'center', gap:12 }}>
+              <PhoneCall size={20} color="#fff" />
+              <div style={{ flex:1 }}>
+                <p style={{ margin:0, fontWeight:700, fontSize:14, color:'#fff' }}>Send SMS Blast</p>
+                <p style={{ margin:0, fontSize:12, color:'rgba(255,255,255,0.75)' }}>{smsTarget.title}</p>
+              </div>
+              <button onClick={() => { setShowSmsModal(false); setSmsResult(null); }} style={{ background:'rgba(255,255,255,0.15)', border:'none', borderRadius:8, width:28, height:28, display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', color:'#fff' }}><X size={16}/></button>
+            </div>
+            <div style={{ padding:22, display:'flex', flexDirection:'column', gap:14 }}>
+              <div style={{ background:'#f8fafc', borderRadius:10, padding:'12px 14px', fontSize:13, color:'#374151', lineHeight:1.6 }}>
+                <strong>Target:</strong> {smsTarget.targetGroup || 'All Residents'}<br/>
+                <strong>Message preview:</strong> [{smsTarget.type}] {smsTarget.title}: {smsTarget.description?.slice(0, 100)}…
+              </div>
+              {smsResult && (
+                <div style={{ borderRadius:10, padding:'12px 14px', fontSize:13, background: smsResult.success ? '#f0fdf4' : '#fef2f2', border: `1px solid ${smsResult.success ? '#bbf7d0' : '#fecaca'}`, color: smsResult.success ? '#166534' : '#dc2626' }}>
+                  {smsResult.skipped ? 'SMS gateway not configured. Enable it in Settings → Notifications.' : smsResult.success ? `SMS sent to ${smsResult.sent || smsResult.total} recipients.` : `Error: ${smsResult.error}`}
+                </div>
+              )}
+            </div>
+            <div style={{ padding:'0 22px 20px', display:'flex', justifyContent:'flex-end', gap:10 }}>
+              <button className="btn btn-secondary btn-md" onClick={() => { setShowSmsModal(false); setSmsResult(null); }}>Close</button>
+              <button className="btn btn-primary btn-md" onClick={handleSmsBlast} disabled={smsBlasting} style={{ background:'linear-gradient(135deg,#5b21b6,#7c3aed)', border:'none' }}>
+                {smsBlasting ? <><Loader size={15} className="animate-spin"/> Sending...</> : <><Send size={15}/> Send SMS Now</>}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══ FEEDBACK REPLY MODAL ═══ */}
+      {replyTarget && (
+        <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.45)', zIndex:9000, display:'flex', alignItems:'center', justifyContent:'center', padding:16 }}>
+          <div style={{ background:'#fff', borderRadius:16, width:'100%', maxWidth:440, boxShadow:'0 20px 60px rgba(0,0,0,0.2)' }}>
+            <div style={{ background:'linear-gradient(135deg,#0f766e,#14b8a6)', borderRadius:'16px 16px 0 0', padding:'18px 22px', display:'flex', alignItems:'center', gap:12 }}>
+              <Reply size={20} color="#fff" />
+              <div style={{ flex:1 }}>
+                <p style={{ margin:0, fontWeight:700, fontSize:14, color:'#fff' }}>Reply to Feedback</p>
+                <p style={{ margin:0, fontSize:12, color:'rgba(255,255,255,0.75)' }}>{replyTarget.name || 'Anonymous'} — {replyTarget.category}</p>
+              </div>
+              <button onClick={closeReply} style={{ background:'rgba(255,255,255,0.15)', border:'none', borderRadius:8, width:28, height:28, display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', color:'#fff' }}><X size={16}/></button>
+            </div>
+            <div style={{ padding:22, display:'flex', flexDirection:'column', gap:14 }}>
+              <div style={{ background:'#f8fafc', borderRadius:10, padding:'10px 13px', fontSize:13, color:'#374151', fontStyle:'italic' }}>
+                "{replyTarget.message}"
+              </div>
+              {replySuccess && <div style={{ background:'#f0fdf4', border:'1px solid #bbf7d0', borderRadius:10, padding:'10px 14px', fontSize:13, color:'#166534', display:'flex', alignItems:'center', gap:8 }}><ThumbsUp size={13}/> Reply sent successfully!</div>}
+              {replyError && <div style={{ background:'#fef2f2', border:'1px solid #fecaca', borderRadius:10, padding:'10px 14px', fontSize:13, color:'#dc2626' }}>{replyError}</div>}
+              <div className="form-group" style={{ margin:0 }}>
+                <label className="form-label">Resident Phone Number <span style={{ color:'#ef4444' }}>*</span></label>
+                <input className="form-input" value={replyForm.contact} onChange={e => setReplyForm(p => ({ ...p, contact: e.target.value }))} placeholder="09XX XXX XXXX" />
+              </div>
+              <div className="form-group" style={{ margin:0 }}>
+                <label className="form-label">Reply Message <span style={{ color:'#ef4444' }}>*</span></label>
+                <textarea className="form-input" rows={3} value={replyForm.message} onChange={e => { setReplyForm(p => ({ ...p, message: e.target.value })); setReplyError(''); }} placeholder="Type your reply to the resident..." style={{ resize:'vertical' }} />
+              </div>
+            </div>
+            <div style={{ padding:'0 22px 20px', display:'flex', justifyContent:'flex-end', gap:10 }}>
+              <button className="btn btn-secondary btn-md" onClick={closeReply}>Cancel</button>
+              <button className="btn btn-primary btn-md" onClick={handleSendReply} disabled={replySending || replySuccess} style={{ background:'linear-gradient(135deg,#0f766e,#14b8a6)', border:'none' }}>
+                {replySending ? <><Loader size={15} className="animate-spin"/> Sending...</> : <><Send size={15}/> Send Reply</>}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };

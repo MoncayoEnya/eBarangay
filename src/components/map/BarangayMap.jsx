@@ -1,5 +1,5 @@
 // src/components/map/BarangayMap.jsx
-// Real interactive map — Leaflet + OpenStreetMap tiles, no API key.
+// Real interactive map — Leaflet + Mapbox tiles (falls back to OSM if no token).
 // Features:
 //   - Real street map tiles
 //   - "You Are Here" blue dot from browser GPS
@@ -9,6 +9,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader, AlertTriangle, Navigation } from 'lucide-react';
+import { addTileLayer } from '../../utils/mapTiles';
 
 const PIN_SVGS = {
   hall:  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 34" width="26" height="34"><path d="M13 0C8.03 0 4 4.03 4 9c0 5.77 9 18 9 18s9-12.23 9-18c0-4.97-4.03-9-9-9z" fill="#1d4ed8" stroke="#fff" stroke-width="1.5"/><circle cx="13" cy="9" r="4" fill="#fff"/></svg>',
@@ -39,12 +40,14 @@ export default function BarangayMap({
   routePoints  = [],
   showRoute    = false,
   showMyLocation = true,
+  liveVehicles = [],
 }) {
-  const mapRef     = useRef(null);
-  const leafletRef = useRef(null);
-  const markersRef = useRef([]);
-  const routeRef   = useRef(null);
-  const myLocRef   = useRef(null);
+  const mapRef         = useRef(null);
+  const leafletRef     = useRef(null);
+  const markersRef     = useRef([]);
+  const routeRef       = useRef(null);
+  const myLocRef       = useRef(null);
+  const liveMarkersRef = useRef({});
   const [ready,    setReady]    = useState(!!window.L);
   const [error,    setError]    = useState(null);
   const [myLoc,    setMyLoc]    = useState(null);
@@ -79,10 +82,7 @@ export default function BarangayMap({
         zoomControl:     true,
         scrollWheelZoom: true,
       });
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        maxZoom: 19,
-      }).addTo(map);
+      addTileLayer(map);
       leafletRef.current = map;
     } catch (e) {
       setError('Map init failed: ' + e.message);
@@ -151,44 +151,105 @@ export default function BarangayMap({
     }
   }, [points, barangayName, onPointClick]);
 
-  // ── Draw route polyline ─────────────────────────────────────────────────
+  // ── Draw route polyline via OSRM road routing ───────────────────────────
   useEffect(() => {
     const map = leafletRef.current;
     const L   = window.L;
     if (!map || !L) return;
 
-    if (routeRef.current) { map.removeLayer(routeRef.current); routeRef.current = null; }
-
-    if (showRoute && routePoints.length >= 2) {
-      const latlngs = routePoints.map(p => [p.lat, p.lng]);
-
-      routeRef.current = L.polyline(latlngs, {
-        color:     '#3b82f6',
-        weight:    5,
-        opacity:   0.9,
-        dashArray: '12, 7',
-        lineJoin:  'round',
-      }).addTo(map);
-
-      // Numbered stop markers on the route
-      routePoints.forEach((pt, i) => {
-        const bg = i === 0 ? '#10b981' : i === routePoints.length - 1 ? '#f59e0b' : '#3b82f6';
-        const stopIcon = L.divIcon({
-          className: '',
-          html: `<div style="width:24px;height:24px;border-radius:50%;background:${bg};color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);font-family:sans-serif">${i+1}</div>`,
-          iconSize:   [24, 24],
-          iconAnchor: [12, 12],
-        });
-        const m = L.marker([pt.lat, pt.lng], { icon: stopIcon })
-          .bindTooltip(`<b>${i+1}. ${pt.label||'Stop '+(i+1)}</b>`, { permanent: false, direction: 'top', offset: [0, -14] })
-          .addTo(map);
-        markersRef.current.push(m);
-      });
-
-      try {
-        map.fitBounds(L.latLngBounds(latlngs), { padding: [50, 50] });
-      } catch (_) {}
+    // Remove old route layer
+    if (routeRef.current) {
+      if (Array.isArray(routeRef.current)) {
+        routeRef.current.forEach(l => map.removeLayer(l));
+      } else {
+        map.removeLayer(routeRef.current);
+      }
+      routeRef.current = null;
     }
+
+    if (!showRoute || routePoints.length < 2) return;
+
+    // Draw numbered stop markers immediately so they appear even while route loads
+    routePoints.forEach((pt, i) => {
+      const bg = i === 0 ? '#10b981' : i === routePoints.length - 1 ? '#f59e0b' : '#3b82f6';
+      const stopIcon = L.divIcon({
+        className: '',
+        html: `<div style="width:24px;height:24px;border-radius:50%;background:${bg};color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);font-family:sans-serif">${i+1}</div>`,
+        iconSize:   [24, 24],
+        iconAnchor: [12, 12],
+      });
+      const m = L.marker([pt.lat, pt.lng], { icon: stopIcon })
+        .bindTooltip(`<b>${i+1}. ${pt.label||'Stop '+(i+1)}</b>`, { permanent: false, direction: 'top', offset: [0, -14] })
+        .addTo(map);
+      markersRef.current.push(m);
+    });
+
+    // Fit map to stops immediately
+    try {
+      const latlngs = routePoints.map(p => [p.lat, p.lng]);
+      map.fitBounds(L.latLngBounds(latlngs), { padding: [50, 50] });
+    } catch (_) {}
+
+    // Fetch real road geometry from OSRM (free, no key needed)
+    const fetchRoadRoute = async () => {
+      try {
+        // OSRM accepts coordinates as lng,lat pairs separated by semicolons
+        const coords = routePoints.map(p => `${p.lng},${p.lat}`).join(';');
+        const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=false`;
+
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`OSRM ${resp.status}`);
+        const data = await resp.json();
+
+        if (data.code !== 'Ok' || !data.routes?.[0]) throw new Error('No route returned');
+
+        const geojson = data.routes[0].geometry; // GeoJSON LineString
+
+        // Convert GeoJSON [lng, lat] → Leaflet [lat, lng]
+        const roadLatLngs = geojson.coordinates.map(([lng, lat]) => [lat, lng]);
+
+        const layers = [];
+
+        // Casing (thicker dark line underneath for road effect)
+        layers.push(L.polyline(roadLatLngs, {
+          color:   '#1e40af',
+          weight:  8,
+          opacity: 0.5,
+          lineJoin: 'round',
+          lineCap:  'round',
+        }).addTo(map));
+
+        // Main road line
+        layers.push(L.polyline(roadLatLngs, {
+          color:   '#3b82f6',
+          weight:  5,
+          opacity: 0.95,
+          lineJoin: 'round',
+          lineCap:  'round',
+        }).addTo(map));
+
+        routeRef.current = layers;
+
+        // Re-fit to the actual road geometry
+        try {
+          map.fitBounds(L.latLngBounds(roadLatLngs), { padding: [50, 50] });
+        } catch (_) {}
+
+      } catch (err) {
+        // Fallback: draw straight-line polyline if OSRM fails
+        console.warn('OSRM road routing failed, falling back to straight line:', err.message);
+        const latlngs = routePoints.map(p => [p.lat, p.lng]);
+        routeRef.current = L.polyline(latlngs, {
+          color:     '#3b82f6',
+          weight:    5,
+          opacity:   0.9,
+          dashArray: '12, 7',
+          lineJoin:  'round',
+        }).addTo(map);
+      }
+    };
+
+    fetchRoadRoute();
   }, [routePoints, showRoute]);
 
   // ── "You Are Here" — real browser GPS ───────────────────────────────────
@@ -234,6 +295,65 @@ export default function BarangayMap({
     markersRef.current.push(circle);
 
   }, [myLoc, showMyLocation]);
+
+  // ── Live vehicle markers (real-time truck tracking) ──────────────────────
+  useEffect(() => {
+    const map = leafletRef.current;
+    const L   = window.L;
+    if (!map || !L) return;
+
+    const TRUCK_SVG = (heading, isActive) => {
+      const color = isActive ? '#f97316' : '#94a3b8';
+      const rotate = heading != null ? heading : 0;
+      return `<div style="width:36px;height:36px;position:relative;transform:rotate(${rotate}deg)">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36">
+          <circle cx="18" cy="18" r="16" fill="${color}" stroke="#fff" stroke-width="2.5" opacity="0.92"/>
+          <text x="18" y="23" font-size="9" font-weight="bold" text-anchor="middle" fill="#fff" font-family="sans-serif">VEH</text>
+        </svg>
+      </div>`;
+    };
+
+    // Update or create a marker for each live vehicle
+    const seen = new Set();
+    liveVehicles.forEach(v => {
+      if (!v || !v.lat || !v.lng) return;
+      seen.add(v.vehicleId);
+
+      const icon = L.divIcon({
+        className: '',
+        html: TRUCK_SVG(v.heading, v.isActive),
+        iconSize:   [36, 36],
+        iconAnchor: [18, 18],
+      });
+
+      if (liveMarkersRef.current[v.vehicleId]) {
+        // Move existing marker
+        liveMarkersRef.current[v.vehicleId]
+          .setLatLng([v.lat, v.lng])
+          .setIcon(icon);
+      } else {
+        // Create new marker
+        const marker = L.marker([v.lat, v.lng], { icon, zIndexOffset: 2000 })
+          .bindTooltip(
+            `<b>${v.vehicleName || 'Vehicle'}</b><br/>
+             <span style="font-size:11px;color:#64748b">
+               Live GPS · ${v.speed != null ? (v.speed * 3.6).toFixed(1) + ' km/h' : 'Speed unknown'}
+             </span>`,
+            { permanent: false, direction: 'top', offset: [0, -20] }
+          )
+          .addTo(map);
+        liveMarkersRef.current[v.vehicleId] = marker;
+      }
+    });
+
+    // Remove markers for vehicles no longer in the list
+    Object.keys(liveMarkersRef.current).forEach(id => {
+      if (!seen.has(id)) {
+        map.removeLayer(liveMarkersRef.current[id]);
+        delete liveMarkersRef.current[id];
+      }
+    });
+  }, [liveVehicles]);
 
   // ── Cleanup ──────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -342,6 +462,7 @@ export default function BarangayMap({
           ...(points.some(p => p.floodRisk) ? [{ color:'#dc2626', label:'Flood Risk Area' }] : []),
           ...(myLoc ? [{ color:'#2563eb', label:'Your Location', dot:true }] : []),
           ...(showRoute ? [{ color:'#3b82f6', label:'Collection Route', dashed:true }] : []),
+          ...(liveVehicles.filter(v=>v.isActive).length ? [{ color:'#f97316', label:`Live Vehicles (${liveVehicles.filter(v=>v.isActive).length})`, dot:true }] : []),
         ].map(l => (
           <div key={l.label} style={{ display:'flex', alignItems:'center', gap:6 }}>
             {l.dashed

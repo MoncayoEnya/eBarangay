@@ -1,6 +1,8 @@
 // src/pages/SocialWelfare.jsx
 import React, { useState, useEffect } from 'react';
 import StatCard from '../components/layout/common/StatCard';
+import SearchBar from '../components/layout/common/SearchBar';
+import PageTabs from '../components/layout/common/PageTabs';
 import { 
   Users, 
   Gift, 
@@ -22,6 +24,8 @@ import {
   Save,
   UserX,
   RefreshCw,
+  Send,
+  CheckCircle,
 } from 'lucide-react';
 import { useWelfare } from '../hooks/useWelfare';
 import { submitGrievance, getAllGrievances, updateGrievanceStatus, deleteGrievance } from '../services/grievanceService';
@@ -397,71 +401,33 @@ const SocialWelfare = () => {
       </div>
 
       {/* Tabs */}
-      <div className="filters-section">
-        <div className="filter-buttons-group">
-          <button
-            onClick={() => setActiveTab('programs')}
-            className={`filter-btn ${activeTab === 'programs' ? 'active' : ''}`}
-          >
-            <Gift size={18} />
-            Programs
-          </button>
-          <button
-            onClick={() => setActiveTab('beneficiaries')}
-            className={`filter-btn ${activeTab === 'beneficiaries' ? 'active' : ''}`}
-          >
-            <Users size={18} />
-            Beneficiaries
-          </button>
-          <button
-            onClick={() => setActiveTab('distributions')}
-            className={`filter-btn ${activeTab === 'distributions' ? 'active' : ''}`}
-          >
-            <DollarSign size={18} />
-            Distributions
-          </button>
-          <button
-            onClick={() => setActiveTab('grievances')}
-            className={`filter-btn ${activeTab === 'grievances' ? 'active' : ''}`}
-          >
-            <MessageSquare size={18} />
-            Grievances
-          </button>
-          <button
-            onClick={() => { setActiveTab('undistributed'); loadUndistributed(); }}
-            className={`filter-btn ${activeTab === 'undistributed' ? 'active' : ''}`}
-          >
-            <UserX size={18} />
-            Not Yet Received
-            {undistributed.filter(u => !u.nonReceiptReason).length > 0 && (
-              <span style={{ marginLeft: 4, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 20, background: '#fee2e2', color: '#991b1b' }}>
-                {undistributed.filter(u => !u.nonReceiptReason).length}
-              </span>
-            )}
-          </button>
-        </div>
+      <div style={{ marginBottom: 20 }}>
+        <PageTabs
+          tabs={[
+            { id: 'programs',      label: 'Programs',        icon: Gift         },
+            { id: 'beneficiaries', label: 'Beneficiaries',   icon: Users        },
+            { id: 'distributions', label: 'Distributions',   icon: DollarSign   },
+            { id: 'grievances',    label: 'Grievances',      icon: MessageSquare },
+            {
+              id: 'undistributed', label: 'Not Yet Received', icon: UserX,
+              badge: undistributed.filter(u => !u.nonReceiptReason).length || undefined
+            },
+          ]}
+          active={activeTab}
+          onChange={(id) => { setActiveTab(id); if (id === 'undistributed') loadUndistributed(); }}
+        />
+      </div>
 
-        <div className="action-buttons-group">
-          <div style={{ position: 'relative', minWidth: '250px' }}>
-            <Search
-              size={18}
-              style={{
-                position: 'absolute',
-                left: '12px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--color-text-tertiary)'
-              }}
-            />
-            <input
-              type="text"
-              placeholder="Search..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="form-input"
-              style={{ paddingLeft: '40px' }}
-            />
-          </div>
+      {/* Search + Actions row */}
+      <div className="filters-section" style={{ marginBottom: 20 }}>
+        <div className="action-buttons-group" style={{ marginLeft: 'auto' }}>
+          <SearchBar
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onClear={() => setSearchQuery('')}
+            placeholder="Search…"
+            style={{ minWidth: 250 }}
+          />
           
           {activeTab === 'beneficiaries' && (
             <button 

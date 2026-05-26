@@ -307,7 +307,7 @@ const DocumentFormModal = ({ isOpen, onClose, document: docProp = null, onSucces
                     background: active ? '#3b82f6' : done ? '#10b981' : '#e2e8f0',
                     color: active || done ? '#fff' : '#94a3b8',
                   }}>
-                    {done ? '✓' : i + 1}
+                    {done ? i + 1 : i + 1}
                   </div>
                   <span style={{ fontSize: 13, fontWeight: active ? 600 : 400, color: active ? '#1e40af' : done ? '#065f46' : '#64748b' }}>
                     {s.label}
@@ -435,7 +435,7 @@ const DocumentFormModal = ({ isOpen, onClose, document: docProp = null, onSucces
                     <div style={{ display: 'flex', gap: 8 }}>
                       {aiApplied ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', background: '#f0fdf4', borderRadius: 8, fontSize: 13, color: '#166534', fontWeight: 600 }}>
-                          ✓ Applied to form
+                          Applied to form
                         </div>
                       ) : (
                         <button type="button" onClick={applyAiResult} style={{

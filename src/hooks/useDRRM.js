@@ -4,9 +4,9 @@ import { useAuth } from './useAuth';
 import {
   createAlert, getAllAlerts, updateAlert, resolveAlert, deleteAlert,
   createCenter, getAllCenters, updateCenter, updateCenterOccupancy, deleteCenter,
-  createVulnerable, getAllVulnerable, deleteVulnerable,
+  createVulnerable, getAllVulnerable, updateVulnerable, deleteVulnerable,
   createDamageReport, getAllDamageReports, deleteDamageReport,
-  createTask, getAllTasks, updateTaskStatus, deleteTask,
+  createTask, getAllTasks, updateTaskStatus, updateTask, deleteTask,
   getDrrmStats,
 } from '../services/drrmService';
 
@@ -125,7 +125,14 @@ export const useDRRM = () => {
     const result = await createVulnerable(data, uid);
     if (result.success) await loadVulnerables();
     return result;
-  }, []);
+  }, [loadVulnerables]);
+
+  const editVulnerable = useCallback(async (id, data) => {
+    const uid = getUserId();
+    const result = await updateVulnerable(id, data, uid);
+    if (result.success) await loadVulnerables();
+    return result;
+  }, [loadVulnerables]);
 
   const removeVulnerable = useCallback(async (id) => {
     const result = await deleteVulnerable(id);
@@ -176,6 +183,19 @@ export const useDRRM = () => {
     return result;
   }, []);
 
+  const editTask = useCallback(async (id, data) => {
+    const uid = getUserId();
+    const result = await updateTask(id, data, uid);
+    if (result.success) setTasks(prev => prev.map(t => t.id === id ? { ...t, ...data } : t));
+    return result;
+  }, []);
+
+  const updateTaskStatusHook = useCallback(async (id, status) => {
+    const result = await updateTaskStatus(id, status);
+    if (result.success) setTasks(prev => prev.map(t => t.id === id ? { ...t, status } : t));
+    return result;
+  }, []);
+
   const removeTask = useCallback(async (id) => {
     const result = await deleteTask(id);
     if (result.success) setTasks(prev => prev.filter(t => t.id !== id));
@@ -190,9 +210,9 @@ export const useDRRM = () => {
     alerts, centers, vulnerables, damages, tasks, loading, error, stats,
     loadAlerts, sendAlert, resolve, removeAlert,
     loadCenters, addCenter, editCenter, setOccupancy, removeCenter,
-    loadVulnerables, addVulnerable, removeVulnerable,
+    loadVulnerables, addVulnerable, editVulnerable, removeVulnerable,
     loadDamages, addDamage, removeDamage,
-    loadTasks, addTask, toggleTask, removeTask,
+    loadTasks, addTask, toggleTask, editTask, updateTaskStatus: updateTaskStatusHook, removeTask,
     loadStats, loadAll,
     clearError: () => setError(null),
   };

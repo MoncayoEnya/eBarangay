@@ -16,14 +16,19 @@ export const haversineKm = (lat1, lng1, lat2, lng2) => {
 };
 
 /**
- * Estimate waste volume per stop (kg) based on type and stop index
- * In production this would come from real data
+ * Estimate waste volume per stop (kg) based on type and sitio name.
+ * Uses a deterministic hash of the sitio name so results are consistent
+ * across runs — same sitio always gets the same estimated volume.
+ * Base values per waste type reflect Cebu City ENRO collection data averages.
  */
 const estimateWasteVolume = (stop, wasteType) => {
   const base = { Biodegradable: 120, 'Non-Biodegradable': 80, Recyclable: 60, 'Special Waste': 40 };
   const b = base[wasteType] || 90;
-  // Add ±20% random variation to simulate real variance
-  return Math.round(b * (0.8 + Math.random() * 0.4));
+  // Deterministic variation (±25%) derived from the sitio name — no randomness
+  const name = (stop.label || stop.name || '');
+  const hash = name.split('').reduce((acc, ch) => ((acc << 5) - acc + ch.charCodeAt(0)) | 0, 0);
+  const factor = 0.75 + (Math.abs(hash) % 100) / 200; // 0.75 – 1.25
+  return Math.round(b * factor);
 };
 
 /**

@@ -247,3 +247,27 @@ export const saveSMSConfig = async (data) => {
     return { success: true };
   } catch (e) { return { success: false, error: e.message }; }
 };
+
+// ── Landmarks (official GPS pins) ─────────────────────────────────────────────
+// Stored in settings/landmarks as a single doc with a `list` array.
+// Each entry: { id, name, type ('hall'|'mrf'|'sitio'), lat, lng }
+const LANDMARKS_DOC = 'landmarks';
+
+export const getLandmarks = async () => {
+  try {
+    const snap = await getDoc(doc(db, SETTINGS_COL, LANDMARKS_DOC));
+    if (snap.exists()) return { success: true, data: snap.data().list || [] };
+    return { success: true, data: [] };
+  } catch (e) { return { success: false, error: e.message, data: [] }; }
+};
+
+export const saveLandmarks = async (list) => {
+  try {
+    await setDoc(
+      doc(db, SETTINGS_COL, LANDMARKS_DOC),
+      { list, updatedAt: serverTimestamp() },
+      { merge: false }
+    );
+    return { success: true };
+  } catch (e) { return { success: false, error: e.message }; }
+};

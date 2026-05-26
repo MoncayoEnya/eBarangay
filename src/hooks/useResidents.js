@@ -70,6 +70,10 @@ export const useResidents = () => {
   const search = useCallback(async (searchTerm, filters = {}) => {
     setLoading(true);
     setError(null);
+    // FIX B-005: reset pagination so "Load More" doesn't continue from a
+    // stale cursor after the result set has changed.
+    setLastDoc(null);
+    setHasMore(false);
 
     try {
       const result = await searchResidents(searchTerm, filters);
@@ -140,7 +144,7 @@ export const useResidents = () => {
     setError(null);
 
     try {
-      const result = await addResident(residentData, currentUser.uid);
+      const result = await addResident(residentData, currentUser?.uid || null);
 
       if (result.success) {
         // Reload residents list after adding
@@ -166,7 +170,7 @@ export const useResidents = () => {
     setError(null);
 
     try {
-      const result = await updateResident(residentId, updates, currentUser.uid);
+      const result = await updateResident(residentId, updates, currentUser?.uid || null);
 
       if (result.success) {
         // Update local state
@@ -194,7 +198,7 @@ export const useResidents = () => {
     setError(null);
 
     try {
-      const result = await updateResidentStatus(residentId, status, currentUser.uid);
+      const result = await updateResidentStatus(residentId, status, currentUser?.uid || null);
 
       if (result.success) {
         // Update local state
@@ -225,7 +229,7 @@ export const useResidents = () => {
     setError(null);
 
     try {
-      const result = await deleteResident(residentId, currentUser.uid);
+      const result = await deleteResident(residentId, currentUser?.uid || null);
 
       if (result.success) {
         // Remove from local state

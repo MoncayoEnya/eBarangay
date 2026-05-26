@@ -1,58 +1,89 @@
 // src/components/layout/Sidebar.jsx
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { X, HelpCircle } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { X, HelpCircle, LogOut } from 'lucide-react';
 import { sidebarNav } from '../../data/sidebarNav.js';
-import { useAuth } from '../../hooks/useAuth';
+import { useAuth, usePermission } from '../../hooks/useAuth';
 import logoImage from '../../assets/images/barangay_logo.jpg';
 import '../../styles/Sidebar.css';
 
-export default function Sidebar({ isOpen, setIsOpen }) {
-  const location = useLocation();
-  const { currentUser } = useAuth();
+const PATH_MODULE = {
+  '/dashboard':       'dashboard',
+  '/residents':       'residents',
+  '/documents':       'documents',
+  '/incidents':       'incidents',
+  '/announcements':   'announcements',
+  '/events':          'events',
+  '/drrm':            'drrm',
+  '/waste-management':'waste',
+  '/social-welfare':  'welfare',
+  '/health-services': 'health',
+  '/finance':         'finance',
+  '/settings':        'settings',
+};
 
-  const userName = currentUser?.profile?.name || currentUser?.name || 'Barangay Staff';
-  const userRole = currentUser?.profile?.role || currentUser?.role || 'staff';
-  const userInitial = userName.charAt(0).toUpperCase();
+function NavLink({ item, onClick }) {
+  const module  = PATH_MODULE[item.path];
+  const canRead = usePermission(module, 'read');
+  const location = useLocation();
+
+  if (!canRead) return null;
+
+  const Icon     = item.icon;
+  const isActive = location.pathname === item.path;
+
+  return (
+    <Link
+      to={item.path}
+      className={`sb-link ${isActive ? 'sb-link-active' : ''}`}
+      onClick={onClick}
+    >
+      {isActive && <span className="sb-active-bar" />}
+      <span className="sb-link-icon-wrap">
+        <Icon size={20} strokeWidth={isActive ? 2.2 : 1.8} />
+      </span>
+      <span className="sb-link-label">{item.label}</span>
+      {item.badge && <span className="sb-badge">{item.badge}</span>}
+    </Link>
+  );
+}
+
+export default function Sidebar({ isOpen, setIsOpen }) {
+  const { currentUser, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const userName    = currentUser?.profile?.name || currentUser?.name || 'Barangay Staff';
+  const userRole    = currentUser?.profile?.role || 'staff';
+  const userInitials = userName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
 
   const roleLabel = {
-    admin:         'Administrator',
-    staff:         'Staff',
+    chairman:      'Administrator',
+    secretary:     'Secretary',
     treasurer:     'Treasurer',
     kagawad:       'Kagawad',
     health_worker: 'Health Worker',
+    staff:         'Staff',
   }[userRole] || 'Staff';
 
-  // Group nav items into sections
+  const handleLogout = async () => {
+    try { await logout(); navigate('/login'); }
+    catch (e) { console.error(e); }
+  };
+
   const sections = [
-    {
-      label: 'Main',
-      items: sidebarNav.filter(n => ['/', '/dashboard', '/residents', '/documents'].includes(n.path)),
-    },
-    {
-      label: 'Services',
-      items: sidebarNav.filter(n => ['/incidents', '/announcements', '/events', '/social-welfare', '/health-services'].includes(n.path)),
-    },
-    {
-      label: 'Operations',
-      items: sidebarNav.filter(n => ['/drrm', '/waste-management', '/finance'].includes(n.path)),
-    },
-    {
-      label: 'System',
-      items: sidebarNav.filter(n => ['/settings'].includes(n.path)),
-    },
-  ].filter(s => s.items.length > 0);
+    { label: 'Main',       paths: ['/dashboard', '/residents', '/documents'] },
+    { label: 'Services',   paths: ['/incidents', '/announcements', '/events', '/social-welfare', '/health-services'] },
+    { label: 'Operations', paths: ['/drrm', '/waste-management', '/finance'] },
+    { label: 'System',     paths: ['/settings'] },
+  ];
 
   return (
     <>
-      {/* Mobile overlay */}
-      {isOpen && (
-        <div className="sb-overlay" onClick={() => setIsOpen(false)} />
-      )}
+      {isOpen && <div className="sb-overlay" onClick={() => setIsOpen(false)} />}
 
       <aside className={`sb-root ${isOpen ? 'sb-open' : ''}`}>
 
-        {/* ── Brand ── */}
+        {/* Brand */}
         <div className="sb-brand">
           <div className="sb-logo-wrap">
             <img src={logoImage} alt="Barangay Logo" className="sb-logo-img" />
@@ -61,62 +92,53 @@ export default function Sidebar({ isOpen, setIsOpen }) {
             <span className="sb-brand-name">e-Barangay</span>
             <span className="sb-brand-sub">Management System</span>
           </div>
-          <button className="sb-close-btn" onClick={() => setIsOpen(false)}>
+          <button className="sb-close-btn" onClick={() => setIsOpen(false)} aria-label="Close menu">
             <X size={18} />
           </button>
         </div>
 
-        {/* ── User card ── */}
+        {/* User card */}
         <div className="sb-user-card">
-          <div className="sb-user-avatar">{userInitial}</div>
+          <div className="sb-user-avatar">{userInitials}</div>
           <div className="sb-user-info">
             <span className="sb-user-name">{userName}</span>
             <span className="sb-user-role">{roleLabel}</span>
           </div>
-          <div className="sb-user-dot" />
+          <div className="sb-user-dot" title="Online" />
         </div>
 
-        {/* ── Navigation ── */}
+        {/* Navigation */}
         <nav className="sb-nav">
-          {sections.map(section => (
-            <div key={section.label} className="sb-section">
-              <span className="sb-section-label">{section.label}</span>
-              {section.items.map(item => {
-                const Icon = item.icon;
-                const isActive = location.pathname === item.path;
-                return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    className={`sb-link ${isActive ? 'sb-link-active' : ''}`}
-                    onClick={() => setIsOpen(false)}
-                  >
-                    <span className="sb-link-icon-wrap">
-                      <Icon size={17} strokeWidth={isActive ? 2.2 : 1.8} />
-                    </span>
-                    <span className="sb-link-label">{item.label}</span>
-                    {item.badge && (
-                      <span className="sb-badge">{item.badge}</span>
-                    )}
-                    {isActive && <span className="sb-active-bar" />}
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
+          {sections.map(section => {
+            const items = sidebarNav.filter(n => section.paths.includes(n.path));
+            return (
+              <div key={section.label} className="sb-section">
+                <span className="sb-section-label">{section.label}</span>
+                {items.map(item => (
+                  <NavLink key={item.path} item={item} onClick={() => setIsOpen(false)} />
+                ))}
+              </div>
+            );
+          })}
         </nav>
 
-        {/* ── Footer ── */}
+        {/* Footer */}
         <div className="sb-footer">
           <div className="sb-help-card">
             <div className="sb-help-icon">
-              <HelpCircle size={16} strokeWidth={1.8} />
+              <HelpCircle size={17} strokeWidth={1.8} />
             </div>
             <div className="sb-help-text">
-              <span className="sb-help-title">Need help?</span>
+              <span className="sb-help-title">Need Help?</span>
               <span className="sb-help-sub">View documentation</span>
             </div>
           </div>
+
+          <button className="sb-logout-btn" onClick={handleLogout}>
+            <LogOut size={16} strokeWidth={1.8} />
+            <span>Logout</span>
+          </button>
+
           <p className="sb-version">v1.0.0 &mdash; {new Date().getFullYear()}</p>
         </div>
 

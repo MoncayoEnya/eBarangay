@@ -1,91 +1,55 @@
- import React, { useState, useEffect } from 'react';
+// src/components/layout/Layout.jsx
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
-  LayoutDashboard,
-  Users,
-  FileText,
-  AlertTriangle,
-  Megaphone,
-  Calendar,
-  Heart,
-  HandHeart,
-  Recycle,
-  DollarSign,
-  Shield as ShieldIcon,
-  Settings,
-  LogOut,
-  User,
-  Bell,
-  Search,
-  HelpCircle,
-  ChevronDown,
-  Menu,
-  X as XIcon
+  LayoutDashboard, Users, FileText, AlertTriangle,
+  Megaphone, Calendar, Heart, HandHeart, Recycle,
+  DollarSign, Shield as ShieldIcon, Settings,
+  LogOut, BookOpen, Menu, X as XIcon, ChevronRight,
 } from 'lucide-react';
 
+import '../../styles/DesignSystem.css';
 import '../../styles/Layout.css';
 import logoImage from '../../assets/images/barangay_logo.jpg';
 import BarangayChat from '../chat/BarangayChat';
 import { useBarangayConfig } from '../../hooks/useBarangayConfig';
+import Topbar from './Topbar';
+
+const menuItems = [
+  { path: '/dashboard',        icon: LayoutDashboard, label: 'Dashboard',       section: 'Main'       },
+  { path: '/residents',        icon: Users,           label: 'Residents',       section: 'Main'       },
+  { path: '/documents',        icon: FileText,        label: 'Documents',       section: 'Main'       },
+  { path: '/incidents',        icon: AlertTriangle,   label: 'Incidents',       section: 'Services'   },
+  { path: '/announcements',    icon: Megaphone,       label: 'Announcements',   section: 'Services'   },
+  { path: '/events',           icon: Calendar,        label: 'Events',          section: 'Services'   },
+  { path: '/health-services',  icon: Heart,           label: 'Health Services', section: 'Services'   },
+  { path: '/social-welfare',   icon: HandHeart,       label: 'Social Welfare',  section: 'Services'   },
+  { path: '/waste-management', icon: Recycle,         label: 'Waste Mgmt.',     section: 'Operations' },
+  { path: '/finance',          icon: DollarSign,      label: 'Finance',         section: 'Operations' },
+  { path: '/drrm',             icon: ShieldIcon,      label: 'DRRM',            section: 'Operations' },
+  { path: '/settings',         icon: Settings,        label: 'Settings',        section: 'System'     },
+];
+
+const sections = ['Main', 'Services', 'Operations', 'System'];
 
 export default function Layout({ children }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { currentUser, logout } = useAuth();
-  const { barangayName } = useBarangayConfig();
-  const [sidebarExpanded, setSidebarExpanded] = useState(false);
-  const [showUserMenu, setShowUserMenu] = useState(false);
+  const { barangayName }        = useBarangayConfig();
+
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Close mobile sidebar on route change
+  useEffect(() => { setMobileOpen(false); }, [location.pathname]);
   useEffect(() => {
-    setMobileOpen(false);
-  }, [location.pathname]);
-
-  // Prevent body scroll when mobile sidebar is open
-  useEffect(() => {
-    if (mobileOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    document.body.style.overflow = mobileOpen ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
   }, [mobileOpen]);
 
-  const menuItems = [
-    { path: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-    { path: '/residents', icon: Users, label: 'Residents' },
-    { path: '/documents', icon: FileText, label: 'Documents' },
-    { path: '/incidents', icon: AlertTriangle, label: 'Incidents' },
-    { path: '/announcements', icon: Megaphone, label: 'Announcements' },
-    { path: '/events', icon: Calendar, label: 'Events' },
-    { path: '/health-services', icon: Heart, label: 'Health Services' },
-    { path: '/social-welfare', icon: HandHeart, label: 'Social Welfare' },
-    { path: '/waste-management', icon: Recycle, label: 'Waste Management' },
-    { path: '/finance', icon: DollarSign, label: 'Finance' },
-    { path: '/drrm', icon: ShieldIcon, label: 'DRRM' },
-    { path: '/settings', icon: Settings, label: 'Settings' }
-  ];
-
   const handleLogout = async () => {
-    try {
-      await logout();
-      navigate('/login');
-    } catch (error) {
-      console.error('Logout error:', error);
-    }
-  };
-
-  const getUserInitials = () => {
-    if (currentUser?.profile?.name) {
-      const names = currentUser.profile.name.split(' ');
-      return names.map(n => n[0]).join('').toUpperCase().slice(0, 2);
-    }
-    if (currentUser?.email) {
-      return currentUser.email.slice(0, 2).toUpperCase();
-    }
-    return 'AU';
+    try { await logout(); navigate('/login'); }
+    catch (e) { console.error('Logout error:', e); }
   };
 
   const isActive = (path) => location.pathname === path;
@@ -94,48 +58,25 @@ export default function Layout({ children }) {
     <div className="layout-wrapper">
       {/* Mobile overlay */}
       {mobileOpen && (
-        <div
-          className="sidebar-overlay visible"
-          onClick={() => setMobileOpen(false)}
-        />
+        <div className="sidebar-overlay visible" onClick={() => setMobileOpen(false)} />
       )}
 
-      {/* Sidebar with Auto-Expand on Hover */}
-      <aside
-        className={`modern-sidebar ${sidebarExpanded ? 'expanded' : 'collapsed'} ${mobileOpen ? 'mobile-open' : ''}`}
-        onMouseEnter={() => setSidebarExpanded(true)}
-        onMouseLeave={() => setSidebarExpanded(false)}
-      >
-        {/* Logo Section */}
+      {/* Sidebar */}
+      <aside className={`modern-sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
+
+        {/* Logo */}
         <div className="sidebar-logo">
           <div className="logo-container">
             <img src={logoImage} alt="Barangay Logo" className="logo-image" />
           </div>
-          {sidebarExpanded && (
-            <div className="logo-text">
-              <h1>Barangay</h1>
-              <p>Management System</p>
-            </div>
-          )}
-          {/* Mobile close button */}
+          <div className="logo-text">
+            <h1>e-Barangay</h1>
+            <p>Management System</p>
+          </div>
           <button
             className="mobile-sidebar-close"
             onClick={() => setMobileOpen(false)}
-            title="Close menu"
-            aria-label="Close navigation menu"
-            style={{
-              marginLeft: 'auto',
-              display: 'none',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 30, height: 30,
-              borderRadius: 8,
-              border: 'none',
-              background: 'transparent',
-              cursor: 'pointer',
-              color: '#94A3B8',
-              transition: 'background 0.15s',
-            }}
+            aria-label="Close navigation"
           >
             <XIcon size={18} />
           </button>
@@ -143,156 +84,69 @@ export default function Layout({ children }) {
 
         {/* Navigation */}
         <nav className="sidebar-nav">
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item.path);
+          {sections.map(section => {
+            const items = menuItems.filter(m => m.section === section);
             return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={`nav-item ${active ? 'active' : ''}`}
-                title={!sidebarExpanded ? item.label : ''}
-              >
-                {active && <div className="active-indicator" />}
-                <Icon className="nav-icon" />
-                {sidebarExpanded && <span className="nav-label">{item.label}</span>}
-              </Link>
+              <div key={section} className="nav-section">
+                <span className="nav-section-label">{section}</span>
+                {items.map((item) => {
+                  const Icon   = item.icon;
+                  const active = isActive(item.path);
+                  return (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      className={`nav-item ${active ? 'active' : ''}`}
+                    >
+                      {active && <div className="active-indicator" />}
+                      <span className="nav-icon-wrap">
+                        <Icon size={18} strokeWidth={active ? 2.2 : 1.8} />
+                      </span>
+                      <span className="nav-label">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
             );
           })}
         </nav>
 
-        {/* Bottom Section */}
+        {/* Bottom */}
         <div className="sidebar-bottom">
-          {sidebarExpanded ? (
-            <>
-              <div className="help-card">
-                <div className="help-icon">
-                  <HelpCircle size={20} />
-                </div>
-                <div className="help-text">
-                  <p className="help-title">Need Help?</p>
-                  <p className="help-subtitle">Contact support</p>
-                </div>
-              </div>
-              <button onClick={handleLogout} className="logout-btn">
-                <LogOut size={18} />
-                <span>Logout</span>
-              </button>
-            </>
-          ) : (
-            <button onClick={handleLogout} className="logout-btn-icon" title="Logout">
-              <LogOut size={20} />
-            </button>
-          )}
+          <a
+            href="https://docs.ebarangay.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="help-card"
+          >
+            <div className="help-icon">
+              <BookOpen size={15} strokeWidth={1.8} />
+            </div>
+            <div className="help-text">
+              <p className="help-title">Documentation</p>
+              <p className="help-subtitle">Guides &amp; Reference</p>
+            </div>
+            <ChevronRight size={14} className="help-arrow" />
+          </a>
+
+          <button onClick={handleLogout} className="logout-btn">
+            <LogOut size={16} strokeWidth={1.8} />
+            <span>Sign Out</span>
+          </button>
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className={`main-content ${sidebarExpanded ? 'sidebar-expanded' : 'sidebar-collapsed'}`}>
-        {/* Modern Topbar */}
-        <header className="modern-topbar">
-          <div className="topbar-left">
-            {/* Mobile menu button */}
-            <button
-              className="mobile-menu-btn"
-              onClick={() => setMobileOpen(true)}
-              title="Open menu"
-              aria-label="Open navigation menu"
-            >
-              <Menu size={20} />
-            </button>
-
-            {/* Clean Modern Search */}
-            <div className="search-box">
-              <Search className="search-icon" size={20} />
-              <input
-                type="text"
-                placeholder="Search residents, documents, incidents..."
-                className="search-input"
-              />
-              <kbd className="search-kbd">⌘K</kbd>
-            </div>
-          </div>
-
-          <div className="topbar-right">
-            {/* Help Button */}
-            <button className="icon-btn" title="Help & Support">
-              <HelpCircle size={20} />
-            </button>
-
-            {/* Settings Button */}
-            <button className="icon-btn" onClick={() => navigate('/settings')} title="Settings">
-              <Settings size={20} />
-            </button>
-
-            {/* Notifications */}
-            <button className="icon-btn notification-btn">
-              <Bell size={20} />
-              <span className="notification-badge">3</span>
-            </button>
-
-            {/* Divider */}
-            <div className="topbar-divider" />
-
-            {/* User Menu */}
-            <div className="user-menu-wrapper">
-              <button className="user-menu-btn" onClick={() => setShowUserMenu(!showUserMenu)}>
-                <div className="user-avatar">{getUserInitials()}</div>
-                <div className="user-info">
-                  <p className="user-name">{currentUser?.profile?.name || 'Admin User'}</p>
-                  <p className="user-role">{currentUser?.profile?.role || 'Barangay Secretary'}</p>
-                </div>
-                <ChevronDown className={`chevron ${showUserMenu ? 'rotated' : ''}`} size={16} />
-              </button>
-
-              {/* Dropdown Menu */}
-              {showUserMenu && (
-                <>
-                  <div className="dropdown-backdrop" onClick={() => setShowUserMenu(false)} />
-                  <div className="user-dropdown">
-                    <div className="dropdown-header">
-                      <p className="dropdown-name">{currentUser?.profile?.name || 'Admin User'}</p>
-                      <p className="dropdown-email">{currentUser?.email || 'admin@barangay.com'}</p>
-                    </div>
-                    <div className="dropdown-items">
-                      <button
-                        onClick={() => {
-                          setShowUserMenu(false);
-                          navigate('/settings');
-                        }}
-                        className="dropdown-item"
-                      >
-                        <User size={18} />
-                        <span>Profile Settings</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setShowUserMenu(false);
-                          navigate('/settings');
-                        }}
-                        className="dropdown-item"
-                      >
-                        <Settings size={18} />
-                        <span>Account Settings</span>
-                      </button>
-                    </div>
-                    <div className="dropdown-divider" />
-                    <button onClick={handleLogout} className="dropdown-item logout-item">
-                      <LogOut size={18} />
-                      <span>Logout</span>
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </header>
-
-        {/* Page Content */}
+      {/* Main content */}
+      <div className="main-content">
+        <Topbar
+          currentUser={currentUser}
+          logout={logout}
+          onMobileMenuOpen={() => setMobileOpen(true)}
+        />
         <main className="page-content">{children}</main>
       </div>
 
-      {/* AI Chatbot — floating on every page */}
+      {/* AI Chatbot */}
       <BarangayChat barangayName={barangayName} />
     </div>
   );

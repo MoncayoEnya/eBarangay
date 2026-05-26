@@ -79,6 +79,8 @@ export const createVehicle = async (data, userId) => {
       route:       data.route || '',
       startTime:   data.startTime || '6:00 AM',
       status:      data.status || 'Standby',     // Active | Standby | Maintenance
+      assignedPuroks: data.assignedPuroks || [],
+      capacityKg:  data.capacityKg || 800,
       systemInfo: {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),

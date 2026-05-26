@@ -13,7 +13,7 @@ const CATEGORIES = ['Dispute','Theft','Noise Complaint','Property Issue',
                     'Physical Assault','Trespassing','Domestic Violence',
                     'Vandalism','Drug-Related','Others'];
 
-const emptyRespondent = { name: '', purok: '', residentId: '' };
+const emptyRespondent = { name: '', purok: '', address: '', contactNumber: '', relationship: '', residentId: '' };
 
 const STEPS = [
   { id: 'details',  label: 'Incident', icon: FileText },
@@ -92,7 +92,7 @@ const IncidentFormModal = ({ isOpen, onClose, incident = null, onSuccess }) => {
   const empty = {
     category: '', location: '', incidentDate: '', incidentTime: '',
     narrative: '', status: 'Open', severity: '',
-    complainantName: '', complainantPurok: '', complainantContact: '', complainantResidentId: '',
+    complainantName: '', complainantPurok: '', complainantContact: '', complainantAddress: '', complainantResidentId: '',
     respondents: [{ ...emptyRespondent }],
     evidenceFiles: [],
     evidenceNotes: '',
@@ -114,6 +114,7 @@ const IncidentFormModal = ({ isOpen, onClose, incident = null, onSuccess }) => {
           complainantName:     incident.complainant?.name || '',
           complainantPurok:    incident.complainant?.purok || '',
           complainantContact:  incident.complainant?.contactNumber || '',
+          complainantAddress:  incident.complainant?.address || '',
           complainantResidentId: incident.complainant?.residentId || '',
           respondents: incident.respondents?.length ? incident.respondents : [{ ...emptyRespondent }],
           evidenceFiles: [],
@@ -230,6 +231,7 @@ const IncidentFormModal = ({ isOpen, onClose, incident = null, onSuccess }) => {
       complainantName:       form.complainantName,
       complainantPurok:      form.complainantPurok,
       complainantContact:    form.complainantContact,
+      complainantAddress:    form.complainantAddress,
       complainantResidentId: form.complainantResidentId || null,
       complainantColor:      colors[Math.floor(Math.random() * colors.length)],
       respondentName:        form.respondents[0]?.name  || '',
@@ -303,7 +305,7 @@ const IncidentFormModal = ({ isOpen, onClose, incident = null, onSuccess }) => {
                     background: active ? '#3b82f6' : done ? '#10b981' : '#e2e8f0',
                     color: active || done ? '#fff' : '#94a3b8',
                   }}>
-                    {done ? '✓' : i + 1}
+                    {done ? i + 1 : i + 1}
                   </div>
                   <span style={{ fontSize: 13, fontWeight: active ? 600 : 400, color: active ? '#1e40af' : done ? '#065f46' : '#64748b' }}>
                     {s.label}
@@ -340,7 +342,7 @@ const IncidentFormModal = ({ isOpen, onClose, incident = null, onSuccess }) => {
                 </Field>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                 <Field label="Location" required error={errors.location}>
                   <div style={{ position: 'relative' }}>
                     <MapPin size={15} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
@@ -459,7 +461,7 @@ const IncidentFormModal = ({ isOpen, onClose, incident = null, onSuccess }) => {
                   <div style={{ display: 'flex', gap: 8 }}>
                     {aiApplied ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', background: '#f0fdf4', borderRadius: 8, fontSize: 13, color: '#166534', fontWeight: 600 }}>
-                        ✓ Applied to form
+                        Applied to form
                       </div>
                     ) : (
                       <button type="button" onClick={applyAiResult} style={{
@@ -532,6 +534,10 @@ const IncidentFormModal = ({ isOpen, onClose, incident = null, onSuccess }) => {
                     <input className="form-input" value={form.complainantContact}
                       onChange={e => set('complainantContact', e.target.value)} placeholder="09XX XXX XXXX" />
                   </Field>
+                  <Field label="Address" hint="Street, Block, Lot">
+                    <input className="form-input" value={form.complainantAddress}
+                      onChange={e => set('complainantAddress', e.target.value)} placeholder="e.g. Lot 5, Sampaguita St." />
+                  </Field>
                   <Field label="Resident ID" hint="If registered in system">
                     <input className="form-input" value={form.complainantResidentId}
                       onChange={e => set('complainantResidentId', e.target.value)} placeholder="Leave blank if unknown" />
@@ -574,6 +580,22 @@ const IncidentFormModal = ({ isOpen, onClose, incident = null, onSuccess }) => {
                         <select className="form-select" value={r.purok} onChange={e => setRespondent(i, 'purok', e.target.value)}>
                           <option value="">Select purok (optional)</option>
                           {PUROKS.map(p => <option key={p} value={p}>{p}</option>)}
+                        </select>
+                      </Field>
+                      <Field label="Contact Number" hint="Optional">
+                        <input className="form-input" value={r.contactNumber || ''}
+                          onChange={e => setRespondent(i, 'contactNumber', e.target.value)} placeholder="09XX XXX XXXX" />
+                      </Field>
+                      <Field label="Address" hint="Street, Block, Lot">
+                        <input className="form-input" value={r.address || ''}
+                          onChange={e => setRespondent(i, 'address', e.target.value)} placeholder="e.g. Lot 3, Purok 2" />
+                      </Field>
+                      <Field label="Relationship to Complainant" hint="Optional">
+                        <select className="form-select" value={r.relationship || ''} onChange={e => setRespondent(i, 'relationship', e.target.value)}>
+                          <option value="">Select (optional)</option>
+                          {['Neighbor','Spouse','Relative','Co-worker','Stranger','Friend','Landlord','Tenant','Others'].map(rel => (
+                            <option key={rel} value={rel}>{rel}</option>
+                          ))}
                         </select>
                       </Field>
                     </div>

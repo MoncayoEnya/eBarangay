@@ -61,10 +61,10 @@ export const usePermission = (module, action = 'read') => {
       incidents: { read: true, write: true, delete: true },
       announcements: { read: true, write: true, delete: true },
       events: { read: true, write: true, delete: true },
-      health: { read: true, write: false, delete: false },
+      health: { read: true, write: true, delete: true },
       welfare: { read: true, write: true, delete: true },
       waste: { read: true, write: true, delete: true },
-      finance: { read: true, write: false, delete: false },
+      finance: { read: true, write: true, delete: false },
       drrm: { read: true, write: true, delete: true },
       settings: { read: true, write: true, delete: true },
       dashboard: { read: true, write: false, delete: false }
@@ -134,6 +134,22 @@ export const usePermission = (module, action = 'read') => {
       dashboard: { read: true, write: false, delete: false }
     },
     
+    // Staff - limited read access, no finance/settings write
+    staff: {
+      residents:     { read: true,  write: false, delete: false },
+      documents:     { read: true,  write: true,  delete: false },
+      incidents:     { read: true,  write: true,  delete: false },
+      announcements: { read: true,  write: false, delete: false },
+      events:        { read: true,  write: false, delete: false },
+      health:        { read: false, write: false, delete: false },
+      welfare:       { read: true,  write: false, delete: false },
+      waste:         { read: false, write: false, delete: false },
+      finance:       { read: false, write: false, delete: false },
+      drrm:          { read: true,  write: false, delete: false },
+      settings:      { read: false, write: false, delete: false },
+      dashboard:     { read: true,  write: false, delete: false }
+    },
+
     // Resident - Mobile/Web app access only (no dashboard)
     resident: {
       residents: { read: false, write: false, delete: false },
@@ -153,7 +169,7 @@ export const usePermission = (module, action = 'read') => {
   
   // Check if user has custom module assignments (for Kagawad)
   if (currentUser.profile.assignedModules && currentUser.profile.assignedModules.includes(module)) {
-    return true;
+    return action === 'read';
   }
   
   // Get role permissions

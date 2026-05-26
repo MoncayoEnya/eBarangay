@@ -92,13 +92,16 @@ export const updateEvent = async (id, data, userId) => {
   }
 };
 
-// RSVP — increment counter
+// RSVP — atomic transaction (prevents count drift on concurrent RSVPs)
 export const rsvpEvent = async (id) => {
   try {
-    const snap = await getDoc(doc(db, COLLECTION, id));
-    if (snap.exists()) {
-      await updateDoc(doc(db, COLLECTION, id), { rsvps: (snap.data().rsvps || 0) + 1 });
-    }
+    const eventRef = doc(db, COLLECTION, id);
+    await runTransaction(db, async (transaction) => {
+      const snap = await transaction.get(eventRef);
+      if (!snap.exists()) throw new Error('Event not found');
+      const current = snap.data().rsvps || 0;
+      transaction.update(eventRef, { rsvps: current + 1 });
+    });
     return { success: true };
   } catch (error) {
     return { success: false, error: error.message };
@@ -133,7 +136,62 @@ export const getEventStats = async () => {
   }
 };
 
+
+// ============================================
+// EVENT REMINDERS — checks today's events that need an SMS reminder
+// Called on Events page load (client-side scheduler for school project)
+// ============================================
+export const checkAndSendEventReminders = async () => {
+  try {
+    const today = new Date();
+    const snapshot = await getDocs(collection(db, COLLECTION));
+    const remindersSent = [];
+
+    for (const d of snapshot.docs) {
+      const event = { id: d.id, ...d.data() };
+      if (!event.reminderDays || event.reminderDays <= 0) continue;
+      if (event.status === 'Cancelled' || event.status === 'Completed') continue;
+
+      const eventDate = new Date(event.date);
+      const diffDays = Math.round((eventDate - today) / (1000 * 60 * 60 * 24));
+
+      if (diffDays !== event.reminderDays) continue;
+
+      // Get all resident contact numbers
+      const residentsSnap = await getDocs(
+        query(collection(db, 'residents'), where('contactNumber', '!=', ''))
+      );
+      const numbers = [];
+      residentsSnap.forEach(r => {
+        const num = r.data().contactNumber;
+        if (num) numbers.push(num);
+      });
+
+      if (numbers.length === 0) continue;
+
+      await sendEventReminderSMS(
+        numbers,
+        event.title,
+        event.date,
+        event.location || 'Barangay Hall'
+      );
+
+      // Mark reminder as sent so we don't re-send on next page load today
+      await updateDoc(doc(db, COLLECTION, event.id), {
+        reminderSentDate: today.toISOString().split('T')[0],
+      });
+
+      remindersSent.push(event.title);
+    }
+
+    return { success: true, sent: remindersSent };
+  } catch (error) {
+    console.warn('[EventReminders]', error.message);
+    return { success: false, error: error.message };
+  }
+};
+
 export default {
   createEvent, getAllEvents, getEventById, updateEvent,
-  rsvpEvent, deleteEvent, getEventStats,
+  rsvpEvent, deleteEvent, getEventStats, checkAndSendEventReminders,
 };

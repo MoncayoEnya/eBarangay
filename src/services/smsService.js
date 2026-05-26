@@ -16,13 +16,16 @@ const fill = (template, vars = {}) =>
     template
   );
 
+// ============================================
+// Core SMS sender — uses Semaphore API
+// ============================================
 export const sendSMS = async (numbers, message) => {
   try {
     const config = await loadSMSConfig();
     if (!config || !config.enabled || !config.apiKey)
       return { success: true, sent: 0, skipped: true };
 
-    const list = Array.isArray(numbers) ? numbers : [numbers];
+    const list  = Array.isArray(numbers) ? numbers : [numbers];
     const valid = list
       .map(n => String(n || '').replace(/\s|-/g, ''))
       .filter(n => /^(09|\+639)\d{9}$/.test(n));
@@ -50,22 +53,56 @@ export const sendSMS = async (numbers, message) => {
   }
 };
 
-export const sendDocumentReadySMS = async (contactNumber, docType, refNo) => {
+// ============================================
+// Document Approved — sends resident a download link
+//
+// If downloadUrl is provided the message includes a link so the resident
+// can open and print the document themselves.
+// If there is no URL (upload failed) it falls back to the pickup message.
+// ============================================
+export const sendDocumentReadySMS = async (contactNumber, docType, refNo, downloadUrl = '') => {
   const config = await loadSMSConfig();
-  const template =
-    config?.templates?.document ||
-    'Your {docType} is ready for pickup at the barangay hall. Ref: {refNo}';
-  return sendSMS(contactNumber, fill(template, { docType, refNo }));
+
+  let message;
+
+  if (downloadUrl) {
+    // Template supports {docType}, {refNo}, {downloadUrl}
+    const template =
+      config?.templates?.documentDownload ||
+      'Your {docType} has been approved. Download your official document here: {downloadUrl} | Ref: {refNo} — eBarangay';
+    message = fill(template, { docType, refNo, downloadUrl });
+  } else {
+    // Fallback to pickup message when no URL is available
+    const template =
+      config?.templates?.document ||
+      'Your {docType} has been approved and is ready for pickup at the Barangay Hall. Ref: {refNo} — eBarangay';
+    message = fill(template, { docType, refNo });
+  }
+
+  return sendSMS(contactNumber, message);
 };
 
+// ============================================
+// Event reminder
+// ============================================
 export const sendEventReminderSMS = async (numbers, eventName, date, location) => {
   const config = await loadSMSConfig();
   const template =
     config?.templates?.event ||
-    'Reminder: {eventName} on {date} at {location}. — e-Barangay';
+    'Reminder: {eventName} on {date} at {location}. — eBarangay';
   return sendSMS(numbers, fill(template, { eventName, date, location }));
 };
 
+// ============================================
+// Feedback reply — sends SMS reply to resident
+// ============================================
+export const sendFeedbackReplySMS = async (contactNumber, replyMessage, barangayName = 'eBarangay') => {
+  const config = await loadSMSConfig();
+  const template =
+    config?.templates?.feedbackReply ||
+    '[{barangayName}] Reply to your feedback: {replyMessage}';
+  return sendSMS(contactNumber, fill(template, { barangayName, replyMessage }));
+};
 export const sendEmergencyAlertSMS = async (numbers, message) => {
   const config = await loadSMSConfig();
   const template =

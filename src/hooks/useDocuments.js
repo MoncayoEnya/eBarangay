@@ -9,6 +9,7 @@ import {
   updateDocumentStatus,
   approveDocument,
   denyDocument,
+  cancelDocument,
   confirmPayment,
   releaseDocument,
   deleteDocument,
@@ -178,6 +179,29 @@ export const useDocuments = () => {
     }
   }, [currentUser, loadDocuments]);
 
+  // Cancel document request
+  const cancelDocumentAction = useCallback(async (documentId, reason = '') => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const result = await cancelDocument(documentId, currentUser.uid, reason);
+
+      if (result.success) {
+        await loadDocuments();
+        return { success: true };
+      } else {
+        setError(result.error);
+        return { success: false, error: result.error };
+      }
+    } catch (err) {
+      setError(err.message);
+      return { success: false, error: err.message };
+    } finally {
+      setLoading(false);
+    }
+  }, [currentUser, loadDocuments]);
+
   // Confirm payment
   const confirmPaymentAction = useCallback(async (documentId, paymentData) => {
     setLoading(true);
@@ -279,6 +303,7 @@ export const useDocuments = () => {
     updateStatus,
     approve,
     deny,
+    cancel: cancelDocumentAction,
     confirmPayment: confirmPaymentAction,
     release,
     remove,

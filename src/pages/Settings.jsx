@@ -7,7 +7,7 @@ import {
   AlertCircle, Shield, Phone, MapPin,
   ChevronRight, Lock, Eye, EyeOff, Download, Search,
   ClipboardList, Hash, Calendar, BarChart2, TrendingUp,
-  Activity, Heart, Recycle, FileBarChart
+  Activity, Heart, Recycle, FileBarChart, Map,
 } from 'lucide-react';
 import {
   getBarangayProfile, saveBarangayProfile,
@@ -18,6 +18,7 @@ import {
   getAuditLogs, getRBACPermissions, saveRBACPermissions,
   getPaymentConfig, savePaymentConfig,
   getSMSConfig, saveSMSConfig,
+  getLandmarks, saveLandmarks,
 } from '../services/settingsService';
 import { getResidentStatistics } from '../services/residentsService';
 import { getDocumentStatistics } from '../services/documentsService';
@@ -28,14 +29,17 @@ import { getWasteStats } from '../services/wasteService';
 import { useBarangayConfig } from '../hooks/useBarangayConfig';
 import { CEBU_BARANGAY_NAMES, getSitios, getGPSPoints } from '../data/cebuBarangays';
 import BarangayMap from '../components/map/BarangayMap';
+import LandmarkEditor from '../components/map/LandmarkEditor';
+import PurokBoundaryEditor from '../components/map/PurokBoundaryEditor';
+import { subscribePurokBoundaries } from '../services/purokBoundaryService';
 import { db } from '../services/firebase';
 import { doc, setDoc, serverTimestamp, collection } from 'firebase/firestore';
 import { createUserWithEmailAndPassword, updatePassword, getAuth, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 
 // ─── constants ────────────────────────────────────────────────────────────────
-const ROLES = ['admin','staff','treasurer','kagawad','health_worker'];
-const ROLE_LABELS = { admin:'Administrator', staff:'Staff / Secretary', treasurer:'Treasurer', kagawad:'Kagawad', health_worker:'Health Worker' };
-const ROLE_COLORS = { admin:'#dc2626', staff:'#3b82f6', treasurer:'#d97706', kagawad:'#7c3aed', health_worker:'#059669' };
+const ROLES = ['chairman','secretary','treasurer','kagawad','health_worker','staff'];
+const ROLE_LABELS = { chairman:'Administrator', secretary:'Secretary', staff:'Staff', treasurer:'Treasurer', kagawad:'Kagawad', health_worker:'Health Worker' };
+const ROLE_COLORS = { chairman:'#dc2626', secretary:'#0ea5e9', staff:'#3b82f6', treasurer:'#d97706', kagawad:'#7c3aed', health_worker:'#059669' };
 const MODULES = [
   { id:'residents',     label:'Residents'       },
   { id:'documents',     label:'Documents'       },
@@ -134,6 +138,11 @@ export default function Settings() {
   const [toast, setToast] = useState(null);
   const showToast = (msg, type='success') => setToast({msg,type});
 
+  // landmarks
+  const [landmarks, setLandmarks] = useState([]);
+  // purok boundaries
+  const [purokBoundaries, setPurokBoundaries] = useState([]);
+
   // profile
   const [profile, setProfile]   = useState({barangayName:'',municipality:'Cebu City',province:'Cebu',region:'Region VII - Central Visayas',address:'',contactNumber:'',email:'',zipCode:'6000',website:'',tagline:'Serbisyo para sa Bayan'});
   const [captainName, setCaptain] = useState('');
@@ -213,7 +222,15 @@ export default function Settings() {
     if (tab==='services')      loadFees();
     if (tab==='payment')       loadPayment();
     if (tab==='analytics')     loadKPI();
+    if (tab==='landmarks')     loadLandmarks();
+    if (tab==='puroks')        {} // loaded via subscription below
   }, [tab]);
+
+  // Subscribe to purok boundaries in real-time
+  useEffect(() => {
+    const unsub = subscribePurokBoundaries(setPurokBoundaries);
+    return () => unsub();
+  }, []);
 
   const loadProfile   = async () => { const r=await getBarangayProfile(); if(r.success&&r.data){setProfile(p=>({...p,...r.data}));if(r.data.captainName)setCaptain(r.data.captainName);if(r.data.logoUrl)setLogoPreview(r.data.logoUrl);} };
   const loadOfficials = async () => { const r=await getOfficials(); if(r.success)setOfficials(r.data||[]); };
@@ -224,6 +241,8 @@ export default function Settings() {
   const loadFees      = async () => { setFeesLoad(true); const r=await getDocumentFees(); if(r.success)setFees(r.data||[]); setFeesLoad(false); };
   const loadPayment   = async () => { const r=await getPaymentConfig(); if(r.success&&r.data)setPayment(r.data); };
   const loadSMS       = async () => { const r=await getSMSConfig(); if(r.success&&r.data)setSms(r.data); };
+  const loadLandmarks = async () => { const r=await getLandmarks(); if(r.success) setLandmarks(r.data||[]); };
+  const handleSaveLandmarks = async (list) => { const r=await saveLandmarks(list); if(r.success) setLandmarks(list); return r; };
   const loadKPI = async () => {
     setKpiLoad(true);
     try {
@@ -325,7 +344,7 @@ export default function Settings() {
         if(!uPw||uPw.length<6){setUErr('Password must be at least 6 characters.');setUSaving(false);return;}
         const authInst = getAuth();
         const cred = await createUserWithEmailAndPassword(authInst,uForm.email,uPw);
-        await setDoc(doc(db,'users',cred.user.uid),{name:uForm.name,email:uForm.email,role:uForm.role,phone:uForm.phone,isActive:true,assignedModules:[],createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+        await setDoc(doc(db,'users',cred.user.uid),{name:uForm.name,email:uForm.email,role:uForm.role,phone:uForm.phone,isActive: uForm.role === 'chairman' ? true : false,assignedModules:[],createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
         setShowUserModal(false);loadUsers();showToast('User account created successfully');
       }
     } catch(err) {
@@ -380,7 +399,9 @@ export default function Settings() {
   });
 
   const TABS = [
-    {id:'profile',       label:'Barangay Profile',  icon:Building2   },
+    {id:'profile',       label:'Barangay Profile',   icon:Building2   },
+    {id:'landmarks',     label:'Map Landmarks',      icon:Map         },
+    {id:'puroks',        label:'Purok Boundaries',   icon:MapPin      },
     {id:'users',         label:'User Management',   icon:Users       },
     {id:'audit',         label:'Audit Logs',        icon:ClipboardList},
     {id:'notifications', label:'Notifications',     icon:Bell        },
@@ -469,18 +490,18 @@ export default function Settings() {
                   </div>
                 </div>
 
-                {activeBrgy && getSitios(activeBrgy).length > 0 && (
+                {activeBrgy && activeSitios.length > 0 && (
                   <div style={{background:'#f8fafc',borderRadius:10,padding:'14px 16px',border:'1px solid #f1f5f9'}}>
                     <p style={{fontSize:12,fontWeight:600,color:'#374151',marginBottom:10,textTransform:'uppercase',letterSpacing:'0.05em'}}>
                       Sitios / Zones in Brgy. {activeBrgy}
                     </p>
                     <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
-                      {getSitios(activeBrgy).map(s=>(
+                      {activeSitios.map(s=>(
                         <span key={s} style={{fontSize:12,padding:'4px 10px',borderRadius:20,background:'#dbeafe',color:'#1e40af',fontWeight:500}}>{s}</span>
                       ))}
                     </div>
                     <p style={{fontSize:11,color:'#94a3b8',marginTop:10}}>
-                      These sitio names will appear in resident address forms, waste management routes, DRRM vulnerability mapping, incident reports, and all location dropdowns across the system.
+                      These sitio names appear in resident address forms, waste routes, DRRM mapping, incident reports, and all location dropdowns. Set accurate pins in <strong>Map Landmarks</strong> to update them.
                     </p>
                   </div>
                 )}
@@ -624,7 +645,7 @@ export default function Settings() {
                           <td style={{padding:'9px 12px',fontWeight:500,color:'#374151',borderBottom:'1px solid #f8fafc'}}>{m.label}</td>
                           {ROLES.map(r=>{
                             const checked = perms[r]?.[m.id]===true;
-                            const isAdminSettings = r==='admin'&&m.id==='settings';
+                            const isAdminSettings = r==='chairman'&&m.id==='settings';
                             return(
                               <td key={r} style={{padding:'9px 10px',textAlign:'center',borderBottom:'1px solid #f8fafc'}}>
                                 {isAdminSettings?(
@@ -1136,6 +1157,27 @@ export default function Settings() {
                 </div>
               </Card>
             </>
+          )}
+
+          {/* ══ MAP LANDMARKS ══ */}
+          {tab==='landmarks'&&(
+            <Card title="Map Landmark Pins" subtitle="Set accurate GPS locations for barangay hall, MRF, and sitios">
+              <LandmarkEditor
+                barangayName={profile.barangayName || activeBrgy}
+                landmarks={landmarks}
+                onSave={handleSaveLandmarks}
+              />
+            </Card>
+          )}
+
+          {/* ══ PUROK BOUNDARIES ══ */}
+          {tab==='puroks'&&(
+            <Card title="Purok Boundary Mapping" subtitle="Draw polygon boundaries for each Purok — enables auto-detection when geotagging residents">
+              <PurokBoundaryEditor
+                center={brgyCenter || { lat: 10.3268, lng: 123.9068 }}
+                initialBoundaries={purokBoundaries}
+              />
+            </Card>
           )}
 
           {/* ══ BACKUP & SECURITY ══ */}
