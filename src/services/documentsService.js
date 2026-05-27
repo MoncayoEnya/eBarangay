@@ -161,7 +161,7 @@ const buildBodyParagraphs = (docData, name, gender, address, purpose, brgyName) 
 // Generates a self-contained, print-ready HTML file for the document.
 // This is uploaded to Firebase Storage and the URL is sent to the resident.
 // ============================================
-const buildDocumentHtml = (docData, controlNumber, signatory, validityMonths = 12) => {
+const buildDocumentHtml = (docData, controlNumber, signatory, validityMonths = 12, signatureImage = '') => {
   const brgyName    = localStorage.getItem('brgy_name')    || 'eBarangay';
   const brgyAddress = localStorage.getItem('brgy_address') || 'Cebu City, Philippines';
   const captain     = signatory
@@ -360,7 +360,10 @@ const buildDocumentHtml = (docData, controlNumber, signatory, validityMonths = 1
 
     <div class="footer">
       <div class="sig-block">
-        <div class="sig-line"></div>
+        ${signatureImage
+          ? `<img src="${signatureImage}" style="height:60px;max-width:220px;object-fit:contain;display:block;margin:0 auto 4px;" alt="Signature" />`
+          : `<div class="sig-line"></div>`
+        }
         <div class="sig-name">${captain}</div>
         <div class="sig-title">Punong Barangay</div>
         <div class="sig-title">Barangay ${brgyName}</div>
@@ -397,8 +400,19 @@ const uploadDocumentHtml = async (documentId, controlNumber, htmlContent) => {
   try {
     const path = `documents/${documentId}/${controlNumber}.html`;
     const storageRef = ref(storage, path);
-    await uploadString(storageRef, htmlContent, 'raw', { contentType: 'text/html' });
-    const url = await getDownloadURL(storageRef);
+
+    // 10-second timeout per operation to prevent hanging on Storage permission errors
+    const withTimeout = (promise, ms, label) =>
+      Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out`)), ms)),
+      ]);
+
+    await withTimeout(
+      uploadString(storageRef, htmlContent, 'raw', { contentType: 'text/html' }),
+      10000, 'uploadString'
+    );
+    const url = await withTimeout(getDownloadURL(storageRef), 10000, 'getDownloadURL');
     return { success: true, url };
   } catch (e) {
     console.error('[uploadDocumentHtml]', e);
@@ -611,8 +625,9 @@ export const approveDocument = async (
   documentId,
   userId,
   controlNumber,
-  signatory    = '',
-  validityMonths = 12
+  signatory      = '',
+  validityMonths = 12,
+  signatureImage = ''
 ) => {
   try {
     const docRef  = doc(db, COLLECTION_NAME, documentId);
@@ -628,7 +643,7 @@ export const approveDocument = async (
     // 2 — generate the HTML document and upload to Storage
     let downloadUrl = '';
     try {
-      const html   = buildDocumentHtml(docData, controlNumber, signatory, validityMonths);
+      const html   = buildDocumentHtml(docData, controlNumber, signatory, validityMonths, signatureImage);
       const upload = await uploadDocumentHtml(documentId, controlNumber, html);
       if (upload.success) {
         downloadUrl = upload.url;
