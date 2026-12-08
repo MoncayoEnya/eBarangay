@@ -1,5 +1,7 @@
-import React from 'react';
-import { X, Edit, User, MapPin, Phone, Briefcase, Heart, FileText, Shield, Download } from 'lucide-react';
+import React, { useState } from 'react';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../../services/firebase';
+import { X, Edit, BadgeCheck, User, MapPin, Phone, Briefcase, Heart, FileText, Shield, Download } from 'lucide-react';
 
 const Section = ({ icon: Icon, title, children }) => (
   <div style={{ marginBottom: '24px' }}>
@@ -25,7 +27,21 @@ const Tag = ({ label, bg, color }) => (
 );
 
 const ResidentViewModal = ({ isOpen, onClose, resident, onEdit }) => {
+  // Verification of residents who registered through the mobile app
+  const [verifiedId, setVerifiedId] = useState(null);
+  const [verifying, setVerifying] = useState(false);
   if (!isOpen || !resident) return null;
+  const isVerified = verifiedId === resident.id || resident.verified !== false;
+  const fromMobile = resident.source === 'resident-mobile';
+  const handleVerify = async () => {
+    setVerifying(true);
+    try {
+      await updateDoc(doc(db, 'residents', resident.id), { verified: true, 'systemInfo.updatedAt': serverTimestamp() });
+      if (resident.userId) await updateDoc(doc(db, 'users', resident.userId), { verified: true, updatedAt: serverTimestamp() });
+      setVerifiedId(resident.id);
+    } catch (e) { alert('Could not verify resident: ' + e.message); }
+    setVerifying(false);
+  };
   const p = resident.personalInfo;
   const c = resident.contactInfo;
   const a = resident.address;
@@ -54,6 +70,11 @@ const ResidentViewModal = ({ isOpen, onClose, resident, onEdit }) => {
         <div className="modal-header">
           <h3 className="modal-title"><User size={20} style={{ marginRight: '8px' }} />Resident Profile</h3>
           <div style={{ display: 'flex', gap: '8px' }}>
+            {!isVerified && (
+              <button className="btn btn-primary btn-sm" onClick={handleVerify} disabled={verifying}>
+                <BadgeCheck size={15} />{verifying ? 'Verifying…' : 'Verify resident'}
+              </button>
+            )}
             <button className="btn btn-secondary btn-sm" onClick={() => onEdit(resident)}><Edit size={15} />Edit</button>
             <button className="btn-icon" onClick={onClose}><X size={20} /></button>
           </div>
@@ -70,6 +91,10 @@ const ResidentViewModal = ({ isOpen, onClose, resident, onEdit }) => {
               </p>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                 <Tag label={resident.systemInfo.status} bg={resident.systemInfo.status === 'Active' ? '#d1fae5' : '#fee2e2'} color={resident.systemInfo.status === 'Active' ? '#065f46' : '#991b1b'} />
+                {(fromMobile || resident.verified === false) && (
+                  isVerified ? <Tag label="Verified" bg="#d1fae5" color="#065f46" /> : <Tag label="Pending verification" bg="#fef3c7" color="#92400e" />
+                )}
+                {fromMobile && <Tag label="Mobile app" bg="#e0f2fe" color="#075985" />}
                 {sf.isSeniorCitizen && <Tag label="Senior Citizen" bg="#ede9fe" color="#6d28d9" />}
                 {sf.isPWD && <Tag label="PWD" bg="#ffedd5" color="#c2410c" />}
                 {sf.isVoter && <Tag label="Registered Voter" bg="#dbeafe" color="#1d4ed8" />}
@@ -79,6 +104,13 @@ const ResidentViewModal = ({ isOpen, onClose, resident, onEdit }) => {
               </div>
             </div>
           </div>
+
+          {resident.documents?.validIdPhoto && (
+            <div style={{ marginBottom: '24px' }}>
+              <p style={{ margin: '0 0 8px', fontSize: '11px', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Valid ID submitted by resident</p>
+              <img src={resident.documents.validIdPhoto} alt="Valid ID" style={{ maxWidth: '100%', maxHeight: '260px', borderRadius: '12px', border: '1px solid #e2e8f0' }} />
+            </div>
+          )}
 
           <Section icon={User} title="Personal Information">
             <Field label="First Name" value={p.firstName} />
