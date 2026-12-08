@@ -363,6 +363,20 @@ const IncidentViewModal = ({ isOpen, onClose, incident, onEdit, onSuccess }) => 
                 )}
               </div>
 
+              {incident.evidencePhotos?.length > 0 && (
+                <div className="info-section">
+                  <div className="info-section-header">
+                    <AlertTriangle size={14} /> Photos from resident
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {incident.evidencePhotos.map((src, i) => (
+                      <img key={i} src={src} alt={`Evidence ${i + 1}`}
+                        style={{ width: 140, height: 140, objectFit: 'cover', borderRadius: 8, border: '1px solid #e2e8f0' }} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {incident.evidenceNotes && (
                 <div className="info-section">
                   <div className="info-section-header">
