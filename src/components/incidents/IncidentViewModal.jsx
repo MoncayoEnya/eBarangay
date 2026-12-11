@@ -1,4 +1,5 @@
 // src/components/incidents/IncidentViewModal.jsx
+import { ThreadChat } from '../common/ThreadChat';
 import React, { useState } from 'react';
 import {
   X, Scale, CheckCircle, MapPin, Clock,
@@ -477,6 +478,7 @@ const IncidentViewModal = ({ isOpen, onClose, incident, onEdit, onSuccess }) => 
               )}
             </div>
           )}
+          <ThreadChat threadType="incident" threadId={incident.id} residentUid={incident.systemInfo?.createdBy} title="Messages with complainant" />
         </div>
 
         {/* Footer */}

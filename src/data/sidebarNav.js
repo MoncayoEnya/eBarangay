@@ -10,7 +10,8 @@ import {
   Heart,
   Activity,
   TrendingUp,
-  Settings
+  Settings,
+  MessagesSquare
 } from "lucide-react";
 
 export const sidebarNav = [
@@ -20,6 +21,7 @@ export const sidebarNav = [
   { path: "/incidents", icon: AlertCircle, label: "Incidents" },
   { path: "/announcements", icon: Megaphone, label: "Announcements" },
   { path: "/events", icon: Calendar, label: "Events" },
+  { path: "/engagement", icon: MessagesSquare, label: "Engagement" },
   { path: "/drrm", icon: Shield, label: "DRRM" },
   { path: "/waste-management", icon: Recycle, label: "Waste Management" },
   { path: "/social-welfare", icon: Heart, label: "Social Welfare" },

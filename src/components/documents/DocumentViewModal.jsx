@@ -1,4 +1,5 @@
 // src/components/documents/DocumentViewModal.jsx
+import { ThreadChat, PickupInfo } from '../common/ThreadChat';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   X, Printer, Check, FileText, User,
@@ -304,6 +305,8 @@ const DocumentViewModal = ({ isOpen, onClose, document: doc, onPrint, onApprove,
               )}
             </div>
           )}
+          <PickupInfo documentId={doc.id} />
+          <ThreadChat threadType="document" threadId={doc.id} residentUid={doc.systemInfo?.createdBy} title="Messages with requester" />
         </div>
 
         {/* Footer */}

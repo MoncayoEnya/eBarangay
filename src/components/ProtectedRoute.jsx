@@ -12,6 +12,7 @@ const PATH_MODULE_MAP = {
   '/incidents':      'incidents',
   '/announcements':  'announcements',
   '/events':         'events',
+  '/engagement':     'announcements',
   '/health-services':'health',
   '/social-welfare': 'welfare',
   '/waste-management':'waste',

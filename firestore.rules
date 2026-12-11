@@ -80,6 +80,41 @@ service cloud.firestore {
       allow write: if isStaff();
     }
 
+    // Two-way messages between a resident and officials about one request/report
+    match /messages/{id} {
+      allow read: if isStaff() || (signedIn() && resource.data.residentUid == request.auth.uid);
+      allow create: if (signedIn() && request.resource.data.senderRole == 'resident'
+                         && request.resource.data.residentUid == request.auth.uid
+                         && request.resource.data.senderUid == request.auth.uid)
+                    || (isStaff() && request.resource.data.senderRole == 'official');
+      allow update, delete: if isStaff();
+    }
+    // Pickup queue (contains no names, so residents may read it to see how many are ahead)
+    match /pickup_slots/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid && request.resource.data.status == 'Booked';
+      allow update: if isStaff() || (signedIn() && resource.data.userId == request.auth.uid && request.resource.data.status == 'Cancelled');
+      allow delete: if isStaff();
+    }
+    // Landmark pins shown on the resident map
+    match /settings/landmarks { allow read: if signedIn(); allow write: if isStaff(); }
+    // Polls, votes, RSVPs, announcement acknowledgements
+    match /polls/{id} { allow read: if signedIn(); allow write: if isStaff(); }
+    match /poll_votes/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid && id == request.resource.data.pollId + '_' + request.auth.uid;
+      allow update, delete: if isStaff();
+    }
+    match /event_rsvps/{id} {
+      allow read: if isStaff() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isStaff() || (signedIn() && resource.data.userId == request.auth.uid);
+    }
+    match /announcement_acks/{id} {
+      allow read: if isStaff() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+    }
+
     // One-account-per-person check at registration (get only; no listing)
     match /identities/{id} { allow get: if signedIn(); allow create: if signedIn() && request.resource.data.uid == request.auth.uid; }
     // Numbering counter used by both the admin and the app

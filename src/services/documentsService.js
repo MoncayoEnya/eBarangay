@@ -747,6 +747,11 @@ export const releaseDocument = async (documentId, userId, pdfUrl) => {
       'systemInfo.updatedBy':      userId
     });
     await updateDocumentStatus(documentId, 'Released', userId, 'Document released to requester');
+    // Free the resident's place in the pickup queue
+    try {
+      const slots = await getDocs(query(collection(db, 'pickup_slots'), where('documentId', '==', documentId)));
+      await Promise.all(slots.docs.map((d) => updateDoc(d.ref, { status: 'Served' })));
+    } catch (e) { console.warn('pickup slot update failed', e); }
     return { success: true, message: 'Document released successfully' };
   } catch (error) {
     console.error('Error releasing document:', error);

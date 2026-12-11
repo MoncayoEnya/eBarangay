@@ -38,6 +38,7 @@ import TestFirebase from './pages/TestFirebase';
 
 // Public Resident Portal
 import GrievancePortal from './pages/GrievancePortal';
+import Engagement from './pages/Engagement';
 
 // Layout Component
 import Layout from './components/layout/Layout';
@@ -66,6 +67,7 @@ function App() {
           <Route path="/incidents"     element={<Protected><Incidents /></Protected>} />
           <Route path="/announcements" element={<Protected><Announcements /></Protected>} />
           <Route path="/events"        element={<Protected><Events /></Protected>} />
+          <Route path="/engagement"    element={<Protected><Engagement /></Protected>} />
           <Route path="/drrm"          element={<Protected><DRRM /></Protected>} />
           <Route path="/finance"       element={<Protected><Finance /></Protected>} />
           <Route path="/settings"      element={<Protected><Settings /></Protected>} />

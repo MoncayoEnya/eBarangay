@@ -61,7 +61,8 @@ export default function Login() {
         'auth/too-many-requests':  'Too many failed attempts. Please try again later.',
         'auth/invalid-credential': 'Invalid email or password.',
       };
-      setError(map[err.code] || 'Sign in failed. Please check your credentials.');
+      // AuthContext.login() wraps errors in a plain Error (no .code), so show its message (e.g. "account not yet activated")
+      setError(map[err.code] || err.message || 'Sign in failed. Please check your credentials.');
     } finally {
       setLoading(false);
     }

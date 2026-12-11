@@ -14,6 +14,7 @@ const PATH_MODULE = {
   '/incidents':       'incidents',
   '/announcements':   'announcements',
   '/events':          'events',
+  '/engagement':      'announcements',
   '/drrm':            'drrm',
   '/waste-management':'waste',
   '/social-welfare':  'welfare',
@@ -72,7 +73,7 @@ export default function Sidebar({ isOpen, setIsOpen }) {
 
   const sections = [
     { label: 'Main',       paths: ['/dashboard', '/residents', '/documents'] },
-    { label: 'Services',   paths: ['/incidents', '/announcements', '/events', '/social-welfare', '/health-services'] },
+    { label: 'Services',   paths: ['/incidents', '/announcements', '/events', '/engagement', '/social-welfare', '/health-services'] },
     { label: 'Operations', paths: ['/drrm', '/waste-management', '/finance'] },
     { label: 'System',     paths: ['/settings'] },
   ];
