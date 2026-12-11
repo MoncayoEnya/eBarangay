@@ -102,7 +102,9 @@ export default function Signup() {
         'auth/weak-password':          'Password is too weak. Please choose a stronger password.',
         'auth/operation-not-allowed':  'Account creation is currently disabled. Contact the administrator.',
       };
-      setError(map[err.code] || 'Failed to create account. Please try again.');
+      console.error('Signup error:', err);
+      // Show the real reason (e.g. permission-denied) instead of a generic message
+      setError(map[err.code] || `Failed to create account (${err.code || 'error'}): ${err.message || 'please try again.'}`);
     } finally {
       setLoading(false);
     }
