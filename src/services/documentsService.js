@@ -15,6 +15,7 @@ import {
   serverTimestamp
 } from 'firebase/firestore';
 import { ref, uploadString, getDownloadURL } from 'firebase/storage';
+import qrcode from 'qrcode-generator';
 import { db, storage } from './firebase';
 
 const COLLECTION_NAME = 'documents';
@@ -192,7 +193,11 @@ const buildDocumentHtml = (docData, controlNumber, signatory, validityMonths = 1
     `REF:${requestId}`,
     `DATE:${new Date().toISOString().split('T')[0]}`
   ].join('|');
-  const qrUrl = `https://chart.googleapis.com/chart?chs=130x130&cht=qr&chl=${encodeURIComponent(qrVal)}&choe=UTF-8`;
+  // Inline QR (the old Google Charts QR service no longer works, and an inline image also prints reliably on phones)
+  const qrUrl = (() => {
+    try { const qr = qrcode(0, 'M'); qr.addData(qrVal); qr.make(); return qr.createDataURL(4, 0); }
+    catch { return ''; }
+  })();
 
   const bodyParagraphs = buildBodyParagraphs(
     docData, residentName, gender, address, purpose, brgyName
@@ -642,8 +647,9 @@ export const approveDocument = async (
 
     // 2 — generate the HTML document and upload to Storage
     let downloadUrl = '';
+    let html = '';
     try {
-      const html   = buildDocumentHtml(docData, controlNumber, signatory, validityMonths, signatureImage);
+      html = buildDocumentHtml(docData, controlNumber, signatory, validityMonths, signatureImage);
       const upload = await uploadDocumentHtml(documentId, controlNumber, html);
       if (upload.success) {
         downloadUrl = upload.url;
@@ -662,6 +668,8 @@ export const approveDocument = async (
       'document.validUntil':       Timestamp.fromDate(validUntil),
       'document.signatory':        signatory || '',
       'document.generatedPdfUrl':  downloadUrl,
+      // Full signed document kept in Firestore so the resident's phone can turn it into a PDF (no Storage needed)
+      'document.html':             html && html.length < 900000 ? html : '',
       'processing.approvedBy':     userId,
       'systemInfo.approvedDate':   serverTimestamp(),
       'systemInfo.updatedAt':      serverTimestamp(),

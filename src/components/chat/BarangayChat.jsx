@@ -48,7 +48,7 @@ const fetchContext = async (message) => {
 /* ── Groq API call ─────────────────────────────────────────── */
 const askGroq = async (messages, context, barangayName) => {
   const contextStr = Object.keys(context).length > 0 ? '\n\nLIVE BARANGAY DATA:\n' + JSON.stringify(context, null, 2) : '';
-  const system = `You are the official AI assistant of Barangay ${barangayName || 'e-Barangay'}, Cebu City, Philippines. You assist both residents and barangay staff.
+  const system = `You are the official AI assistant of Barangay ${barangayName || 'eBarangay'}, Cebu City, Philippines. You assist both residents and barangay staff.
 
 LANGUAGE: Reply in the same language the user uses — Filipino, Cebuano, or English.
 
@@ -93,7 +93,7 @@ export default function BarangayChat({ barangayName }) {
     if (open && messages.length === 0) {
       setMessages([{
         role: 'assistant',
-        content: `Good day. I am the AI Assistant of Barangay ${barangayName || 'e-Barangay'}.\n\nYou may ask me in Filipino, Cebuano, or English about:\n- Document requests and status\n- Waste collection schedules\n- Health appointments\n- Emergency and evacuation information\n- Social welfare programs\n- Events and announcements\n\nHow may I assist you?`,
+        content: `Good day. I am the AI Assistant of Barangay ${barangayName || 'eBarangay'}.\n\nYou may ask me in Filipino, Cebuano, or English about:\n- Document requests and status\n- Waste collection schedules\n- Health appointments\n- Emergency and evacuation information\n- Social welfare programs\n- Events and announcements\n\nHow may I assist you?`,
         time: new Date(),
       }]);
     }

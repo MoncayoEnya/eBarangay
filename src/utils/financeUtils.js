@@ -111,7 +111,7 @@ ${txn.notes ? `<div style="font-size:10pt;margin-bottom:16px;"><strong>Notes:</s
 
 <div class="footer">
   This is an official receipt of ${brgy.name}, ${brgy.municipality}<br>
-  Generated: ${today} &nbsp;|&nbsp; e-Barangay Financial System
+  Generated: ${today} &nbsp;|&nbsp; eBarangay Financial System
 </div>
 
 <div class="no-print" style="text-align:center;margin-top:24px;">
@@ -412,7 +412,7 @@ ${budgetItems.length > 0 ? `
 </div>
 
 <div style="text-align:center;margin-top:20px;font-size:8.5pt;color:#666;border-top:1px solid #ccc;padding-top:8px;">
-  Prepared by e-Barangay Financial System &nbsp;|&nbsp; ${today}<br>
+  Prepared by eBarangay Financial System &nbsp;|&nbsp; ${today}<br>
   This document is computer-generated and is valid without signature for internal reference only.
 </div>
 

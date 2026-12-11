@@ -126,7 +126,7 @@ export default function Login() {
             </div>
             <div>
               <p style={{ fontSize: 11, fontWeight: 600, color: '#3b82f6', margin: 0, textTransform: 'uppercase', letterSpacing: '.1em' }}>
-                e-Barangay
+                eBarangay
               </p>
               <p style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', margin: 0 }}>
                 Management System

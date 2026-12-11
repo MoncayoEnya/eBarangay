@@ -87,7 +87,7 @@ const GrievancePortal = () => {
               </svg>
             </div>
             <div>
-              <div style={styles.navTitle}>e-Barangay</div>
+              <div style={styles.navTitle}>eBarangay</div>
               <div style={styles.navSub}>Grievance Portal</div>
             </div>
           </div>
@@ -431,7 +431,7 @@ const GrievancePortal = () => {
 
       {/* ══ FOOTER ══ */}
       <footer style={styles.footer}>
-        <p>e-Barangay Management System · Grievance Portal</p>
+        <p>eBarangay Management System · Grievance Portal</p>
         <p style={{ marginTop: 4, fontSize: 12 }}>For urgent matters, visit the Barangay Hall during office hours.</p>
       </footer>
     </div>

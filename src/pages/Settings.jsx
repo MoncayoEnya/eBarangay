@@ -1,4 +1,4 @@
-// src/pages/Settings.jsx — e-Barangay Cebu — Full M7 Implementation
+// src/pages/Settings.jsx — eBarangay Cebu — Full M7 Implementation
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import {
@@ -419,7 +419,7 @@ export default function Settings() {
       <div className="page-header">
         <div className="page-header-content">
           <h1 className="page-title">Settings & Administration</h1>
-          <p className="page-subtitle">e-Barangay Cebu — System configuration and management</p>
+          <p className="page-subtitle">eBarangay Cebu — System configuration and management</p>
         </div>
         <button className="btn btn-secondary btn-md" onClick={()=>setShowPwModal(true)}>
           <Lock size={16}/>Change Password
@@ -525,7 +525,7 @@ export default function Settings() {
                 )}
               </Card>
 
-              <Card title="e-Barangay Identity" subtitle="Branding and basic barangay information for Cebu"
+              <Card title="eBarangay Identity" subtitle="Branding and basic barangay information for Cebu"
                 action={<Btn onClick={saveProfile} disabled={profLoad} size="sm">{profLoad?<><Loader size={14} className="animate-spin"/>Saving...</>:<><Save size={14}/>Save Profile</>}</Btn>}>
                 {/* Logo */}
                 <div style={{display:'flex',alignItems:'flex-start',gap:20,marginBottom:20,padding:'16px 18px',background:'#f8fafc',borderRadius:12,border:'1px solid #f1f5f9'}}>
@@ -589,7 +589,7 @@ export default function Settings() {
           {/* ══ USERS ══ */}
           {tab==='users'&&(
             <>
-              <Card title="System Users" subtitle="Manage staff accounts for e-Barangay"
+              <Card title="System Users" subtitle="Manage staff accounts for eBarangay"
                 action={<Btn onClick={openAddUser} size="sm"><Plus size={14}/>Add User</Btn>}>
                 <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:16}}>
                   {Object.entries(ROLE_LABELS).map(([r,l])=>(
@@ -670,7 +670,7 @@ export default function Settings() {
 
           {/* ══ AUDIT LOGS ══ */}
           {tab==='audit'&&(
-            <Card title="Audit Logs" subtitle="Track all user activities within e-Barangay"
+            <Card title="Audit Logs" subtitle="Track all user activities within eBarangay"
               action={<button className="btn btn-secondary btn-sm" onClick={loadLogs}><Download size={14}/>Refresh</button>}>
               {/* Filters */}
               <div style={{display:'flex',gap:10,marginBottom:16,flexWrap:'wrap'}}>
@@ -816,7 +816,7 @@ export default function Settings() {
 
           {/* ══ SERVICES & FEES ══ */}
           {tab==='services'&&(
-            <Card title="Document Services & Fees" subtitle="Configure document types, fees and processing time for e-Barangay Cebu"
+            <Card title="Document Services & Fees" subtitle="Configure document types, fees and processing time for eBarangay Cebu"
               action={<Btn onClick={saveFees} disabled={feesSaving} size="sm">{feesSaving?<><Loader size={14} className="animate-spin"/>Saving...</>:<><Save size={14}/>Save Fees</>}</Btn>}>
               {feesLoad?<div style={{textAlign:'center',padding:24}}><Loader size={24} className="animate-spin" style={{color:'#3b82f6'}}/></div>:(
                 <>
@@ -1182,7 +1182,7 @@ export default function Settings() {
 
           {/* ══ BACKUP & SECURITY ══ */}
           {tab==='backup'&&(
-            <Card title="Backup, Security & System Information" subtitle="e-Barangay Cebu — System infrastructure details">
+            <Card title="Backup, Security & System Information" subtitle="eBarangay Cebu — System infrastructure details">
               <div style={{display:'flex',flexDirection:'column',gap:14}}>
                 <div style={{padding:'18px 20px',background:'#f0fdf4',border:'1px solid #bbf7d0',borderRadius:12}}>
                   <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:12}}>
@@ -1232,10 +1232,10 @@ export default function Settings() {
                 </div>
 
                 <div style={{padding:'18px 20px',background:'#f8fafc',border:'1px solid #f1f5f9',borderRadius:12}}>
-                  <p style={{fontSize:12,fontWeight:600,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'.05em',margin:'0 0 12px'}}>About e-Barangay Cebu</p>
+                  <p style={{fontSize:12,fontWeight:600,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'.05em',margin:'0 0 12px'}}>About eBarangay Cebu</p>
                   <G2 gap={10}>
                     {[
-                      {label:'System Name',   value:'e-Barangay'},
+                      {label:'System Name',   value:'eBarangay'},
                       {label:'Version',       value:'v1.0.0'},
                       {label:'Region',        value:'Central Visayas (Region VII)'},
                       {label:'City',          value:'Cebu City'},

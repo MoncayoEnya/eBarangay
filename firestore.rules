@@ -1,8 +1,95 @@
 rules_version = '2';
+// Replaces the admin's "any signed-in user can read/write everything" rule.
+// Without this, a resident account could read every resident's records.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isStaff() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && me().role != 'resident';
     }
+    function isOwner(d) { return d.systemInfo.createdBy == request.auth.uid; }
+
+    // Profiles: residents manage their own, but cannot change role / activation.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff());
+      // residents register as active residents; officials who sign up on the admin
+      // page are created inactive until an administrator activates them.
+      allow create: if signedIn() && request.auth.uid == uid
+                    && ((request.resource.data.role == 'resident'
+                         && request.resource.data.get('verified', false) == false)
+                        || request.resource.data.isActive == false);
+      allow update: if signedIn() && request.auth.uid == uid
+                    && request.resource.data.role == resource.data.role
+                    && request.resource.data.isActive == resource.data.isActive
+                    && request.resource.data.get('verified', null) == resource.data.get('verified', null);
+      allow write: if isStaff();
+    }
+
+    // Document requests
+    match /documents/{id} {
+      allow read: if isStaff() || (signedIn() && isOwner(resource.data));
+      allow create: if signedIn() && isOwner(request.resource.data)
+                    && request.resource.data.status == 'Pending';
+      allow update: if isStaff() || (signedIn() && isOwner(resource.data)
+                    && resource.data.status == 'Pending'
+                    && request.resource.data.status == 'Cancelled');
+      allow delete: if isStaff();
+    }
+
+    // Incident reports
+    match /incidents/{id} {
+      allow read: if isStaff() || (signedIn() && isOwner(resource.data));
+      allow create: if signedIn() && isOwner(request.resource.data)
+                    && request.resource.data.status == 'Open';
+      allow update, delete: if isStaff();
+    }
+
+    // Resident records (admin Residents page). A resident may create their own record
+    // at registration; only officials can read others or edit.
+    match /residents/{id} {
+      allow read: if isStaff() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.get('verified', false) == false;
+      allow update: if isStaff() || (signedIn() && resource.data.userId == request.auth.uid
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.systemInfo.status == resource.data.systemInfo.status
+                    && request.resource.data.get('verified', null) == resource.data.get('verified', null));
+      allow delete: if isStaff();
+    }
+    // Emergency, health and welfare
+    match /drrm_alerts/{id}        { allow read: if signedIn(); allow write: if isStaff(); }
+    match /evacuation_centers/{id} { allow read: if signedIn(); allow write: if isStaff(); }
+    match /welfare_programs/{id}   { allow read: if signedIn(); allow write: if isStaff(); }
+    match /welfare_beneficiaries/{id} {
+      allow read: if isStaff() || (signedIn() && isOwner(resource.data));
+      allow create: if signedIn() && isOwner(request.resource.data) && request.resource.data.eligibilityStatus == 'Pending';
+      allow update, delete: if isStaff();
+    }
+    match /health_appointments/{id} {
+      allow read: if isStaff() || (signedIn() && isOwner(resource.data));
+      allow create: if signedIn() && isOwner(request.resource.data) && request.resource.data.status == 'Scheduled';
+      allow update, delete: if isStaff();
+    }
+    match /immunizations/{id} {
+      allow read: if isStaff() || (signedIn() && resource.data.residentId != null
+                    && resource.data.residentId == me().get('residentId', ''));
+      allow write: if isStaff();
+    }
+
+    // One-account-per-person check at registration (get only; no listing)
+    match /identities/{id} { allow get: if signedIn(); allow create: if signedIn() && request.resource.data.uid == request.auth.uid; }
+    // Numbering counter used by both the admin and the app
+    match /counters/{id} { allow read, write: if signedIn(); }
+
+    // Public info for residents (read-only)
+    match /announcements/{id} { allow read: if signedIn(); allow write: if isStaff(); }
+    match /events/{id}        { allow read: if signedIn(); allow write: if isStaff(); }
+
+    // Everything else: officials only
+    match /{document=**} { allow read, write: if isStaff(); }
   }
 }

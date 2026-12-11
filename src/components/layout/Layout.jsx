@@ -70,7 +70,7 @@ export default function Layout({ children }) {
             <img src={logoImage} alt="Barangay Logo" className="logo-image" />
           </div>
           <div className="logo-text">
-            <h1>e-Barangay</h1>
+            <h1>eBarangay</h1>
             <p>Management System</p>
           </div>
           <button

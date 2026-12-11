@@ -89,7 +89,7 @@ export default function Sidebar({ isOpen, setIsOpen }) {
             <img src={logoImage} alt="Barangay Logo" className="sb-logo-img" />
           </div>
           <div className="sb-brand-text">
-            <span className="sb-brand-name">e-Barangay</span>
+            <span className="sb-brand-name">eBarangay</span>
             <span className="sb-brand-sub">Management System</span>
           </div>
           <button className="sb-close-btn" onClick={() => setIsOpen(false)} aria-label="Close menu">

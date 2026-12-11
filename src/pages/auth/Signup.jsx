@@ -176,7 +176,7 @@ export default function Signup() {
               <img src={logoImage} alt="Barangay Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             </div>
             <div>
-              <p style={{ fontSize: 11, fontWeight: 600, color: '#3b82f6', margin: 0, textTransform: 'uppercase', letterSpacing: '.1em' }}>e-Barangay</p>
+              <p style={{ fontSize: 11, fontWeight: 600, color: '#3b82f6', margin: 0, textTransform: 'uppercase', letterSpacing: '.1em' }}>eBarangay</p>
               <p style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', margin: 0 }}>Management System</p>
             </div>
           </div>

@@ -61,7 +61,7 @@ export default function TestFirebase() {
       }
 
       const docRef = await addDoc(collection(db, 'test_collection'), {
-        message: 'Hello from E-Barangay!',
+        message: 'Hello from eBarangay!',
         timestamp: new Date().toISOString(),
         userId: auth.currentUser.uid
       });
