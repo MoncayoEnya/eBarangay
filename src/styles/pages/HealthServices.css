@@ -1,0 +1,51 @@
+/* ============================================================
+   HealthServices.css — health-specific ONLY
+   Base layout/table/badge/btn/form classes come from:
+   Pagestyles.css + DesignSystem.css + UIEnhancements.css
+   DO NOT redeclare global resets or shared classes here.
+   ============================================================ */
+
+/* ── Tab content transition ──────────────────────────────── */
+.health-tab-content {
+  animation: hs-fade 0.18s ease;
+}
+@keyframes hs-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0);   }
+}
+
+/* ── Stock quantity coloring helpers ─────────────────────── */
+.stock-ok      { font-weight: 700; color: #0f172a; }
+.stock-low     { font-weight: 700; color: #d97706; }
+.stock-out     { font-weight: 700; color: #dc2626; }
+
+/* ── Patient allergy highlight ───────────────────────────── */
+.allergy-none    { color: #94a3b8; font-weight: 400; }
+.allergy-present { color: #dc2626; font-weight: 600; }
+
+/* ── Outbreak / AI warning card ─────────────────────────── */
+.outbreak-card {
+  border-left: 4px solid #ef4444;
+  background: #fff5f5;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+}
+.outbreak-card.safe {
+  border-left-color: #10b981;
+  background: #f0fdf4;
+}
+
+/* ── Queue number badge ──────────────────────────────────── */
+.queue-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
